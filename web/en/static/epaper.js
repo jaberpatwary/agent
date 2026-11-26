@@ -853,13 +853,66 @@
     var size = parseFloat(cs.fontSize);
     var lead = cs.lineHeight === 'normal' ? size * 1.2 : parseFloat(cs.lineHeight);
     var al = cs.textAlign;
-    al = al === 'justify' ? 'justify' : /center/.test(al) ? 'center' : (al === 'right' || al === 'end') ? 'right' : 'left';
+    // A paragraph going on in the next column has its last line justified too.
+    al = al === 'justify' ? (cs.textAlignLast === 'justify' ? 'justifyall' : 'justify') : /center/.test(al) ? 'center' : (al === 'right' || al === 'end') ? 'right' : 'left';
     var ls = parseFloat(cs.letterSpacing);
     return {
       t: t, font: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), weight: parseInt(cs.fontWeight, 10) || 400,
       italic: cs.fontStyle === 'italic', size: size, lead: lead, align: al, color: hexOf(cs.color) || '#111111',
-      indent: parseFloat(cs.textIndent) || 0, track: isNaN(ls) ? 0 : Math.round(ls / size * 1000)
+      indent: parseFloat(cs.textIndent) || 0, track: isNaN(ls) ? 0 : Math.round(ls / size * 1000), fixed: true
     };
+  }
+  // An element's words as this page sets them, line by line, joined by line
+  // breaks (InDesign keeps a forced line break where it is, so its lines are
+  // these): a word the browser broke at a line's end keeps its hyphen; the
+  // lines a box's edge hides are left out, and a text cut short there (a
+  // clamped teaser) ends in "…" as here.
+  function linesOf(el, clip) {
+    var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, rg = document.createRange();
+    var lines = [], cur = null;
+    var shownAt = function (r) { var m = (r.top + r.bottom) / 2; return !clip || (m >= clip.top - 1 && m <= clip.bottom + 1); };
+    while ((n = tw.nextNode())) {
+      var s = n.nodeValue, tt = getComputedStyle(n.parentElement).textTransform;
+      for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        if (/\s/.test(ch) && ch !== ' ') { if (cur && cur.cs.length && cur.cs[cur.cs.length - 1].c !== ' ') cur.cs.push({ c: ' ', right: cur.cs[cur.cs.length - 1].right }); continue; }
+        var at = i, len = /[\ud800-\udbff]/.test(ch) && i + 1 < s.length ? 2 : 1, c = s.substr(i, len);
+        rg.setStart(n, i); rg.setEnd(n, i + len);
+        i += len - 1;
+        var rs = rg.getClientRects(), r = rs.length ? rs[rs.length - 1] : null;
+        if (!r || (!r.width && !r.height)) continue;
+        if (tt === 'uppercase') c = c.toUpperCase(); else if (tt === 'lowercase') c = c.toLowerCase();
+        if (!cur || r.top >= cur.mid) {
+          // A word the browser broke at the line's end: the next letter
+          // follows the last in the same text, with no space or <br> between.
+          if (cur && cur.node === n && cur.end === at && /[A-Za-zÀ-ɏ]$/.test(cur.cs[cur.cs.length - 1].c) && /^[A-Za-zÀ-ɏ]/.test(c)) cur.cs.push({ c: '-', right: r.right });
+          cur = { cs: [], mid: r.top + (r.bottom - r.top) * 0.6, shown: shownAt(r) };
+          lines.push(cur);
+        }
+        cur.cs.push({ c: c, right: r.right });
+        cur.node = n; cur.end = at + len;
+      }
+    }
+    var text = function (l) { return l.cs.map(function (x) { return x.c; }).join(''); };
+    var out = [], cut = false;
+    for (var k = 0; k < lines.length; k++) {
+      if (lines[k].shown) out.push(lines[k]);
+      else if (out.length) { cut = true; break; }
+    }
+    out = out.map(function (l, j) {
+      var t = text(l);
+      // The last line shown of a text cut short: what shows before the "…"
+      // the browser puts at the edge.
+      if (cut && j === out.length - 1 && clip) {
+        var cs = getComputedStyle(el), cv = document.createElement('canvas').getContext('2d');
+        cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        var scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+        var edge = clip.right - cv.measureText('…').width * scale + 0.5;
+        t = l.cs.filter(function (x) { return x.right <= edge; }).map(function (x) { return x.c; }).join('').replace(/\s+$/, '') + '…';
+      }
+      return t.replace(/­$/, '-').replace(/­/g, '').trim();
+    });
+    return out.filter(Boolean).join('\n');
   }
   // The part of an element's box left showing by the boxes around it that
   // hide what overflows them.
@@ -914,39 +967,63 @@
     var sel = $$('.np-box.sel, .np-bitem.sel', pg);
     sel.forEach(function (s) { s.classList.remove('sel'); });
     if (document.activeElement && pg.contains(document.activeElement)) document.activeElement.blur();
-    // What a smaller box set over a bigger one hides is left out.
+    // The boxes and where they stand in the page's stack.
     var zs = $$('.np-box', pg).map(function (bx) { return { el: bx, z: +bx.style.zIndex || 0, r: box(bx.getBoundingClientRect()) }; });
-    var hidden = function (el, it) {
-      var own = el.closest('.np-box'), z = own ? (+own.style.zIndex || 0) : -1, cx = it.x + it.w / 2, cy = it.y + it.h / 2;
-      return zs.some(function (o) { return o.el !== own && o.z > z && cx > o.r.x && cx < o.r.x + o.r.w && cy > o.r.y && cy < o.r.y + o.r.h; });
+    // Where an element stands in the page's stack (its box's z-index): a box
+    // set over another is drawn over it in InDesign too, its white ground
+    // hiding what it hides here.
+    var zOf = function (el) {
+      for (var a = el; a && a !== pg; a = a.parentElement) {
+        var zi = getComputedStyle(a).zIndex;
+        if (zi !== 'auto') return +zi || 0;
+      }
+      return 0;
     };
-    var rule = function (x, y, x2, y2, w, colour, dbl) {
-      rules.push({ k: 'line', x: x, y: y, x2: x2, y2: y2, sw: w, color: colour || '#111111', double: !!dbl });
+    var over = function (bx, b) {
+      var z = +bx.style.zIndex || 0;
+      return zs.some(function (o) {
+        return o.el !== bx && o.z < z && Math.min(o.r.x + o.r.w, b.x + b.w) - Math.max(o.r.x, b.x) > 2 && Math.min(o.r.y + o.r.h, b.y + b.h) - Math.max(o.r.y, b.y) > 2;
+      });
+    };
+    var rule = function (x, y, x2, y2, w, colour, dbl, z) {
+      rules.push({ k: 'line', x: x, y: y, x2: x2, y2: y2, sw: w, color: colour || '#111111', double: !!dbl, z: z || 0 });
     };
     $$('*', pg).forEach(function (el) {
       var cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || el.tagName === 'IMG') return;
       var r = shown(el, pg, el.getBoundingClientRect());
       if (!r) return;
-      var b = box(r);
+      var b = box(r), z = zOf(el);
       var bg = hexOf(cs.backgroundColor);
-      if (bg && bg !== '#ffffff' && !el.classList.contains('np-box')) fills.push({ k: 'rect', x: b.x, y: b.y, w: b.w, h: b.h, fill: bg });
+      if (bg && bg !== '#ffffff' && !el.classList.contains('np-box')) fills.push({ k: 'rect', x: b.x, y: b.y, w: b.w, h: b.h, fill: bg, z: z });
+      else if (bg && el.classList.contains('np-box') && over(el, b)) fills.push({ k: 'rect', x: b.x, y: b.y, w: b.w, h: b.h, fill: bg, z: z });
       [['Top', 0, 0, 1, 0], ['Bottom', 0, 1, 1, 1], ['Left', 0, 0, 0, 1], ['Right', 1, 0, 1, 1]].forEach(function (s) {
         var w = parseFloat(cs['border' + s[0] + 'Width']), st = cs['border' + s[0] + 'Style'];
         if (!(w > 0) || st === 'none' || st === 'hidden') return;
         var dx = s[0] === 'Left' ? w / 2 : s[0] === 'Right' ? -w / 2 : 0, dy = s[0] === 'Top' ? w / 2 : s[0] === 'Bottom' ? -w / 2 : 0;
-        rule(b.x + s[1] * b.w + dx, b.y + s[2] * b.h + dy, b.x + s[3] * b.w + dx, b.y + s[4] * b.h + dy, w, hexOf(cs['border' + s[0] + 'Color']), st === 'double');
+        rule(b.x + s[1] * b.w + dx, b.y + s[2] * b.h + dy, b.x + s[3] * b.w + dx, b.y + s[4] * b.h + dy, w, hexOf(cs['border' + s[0] + 'Color']), st === 'double', z);
       });
-      // Rules drawn by ::before and ::after (the IN BRIEF ribbon's line).
+      // Rules drawn by ::before and ::after (the IN BRIEF ribbon's line), and
+      // the quote's blue square (a ::before set above its words).
       ['::before', '::after'].forEach(function (ps) {
         var p = getComputedStyle(el, ps);
-        if (!p || p.content === 'none' || p.content === 'normal' || p.position !== 'absolute') return;
+        if (!p || p.content === 'none' || p.content === 'normal') return;
+        if (p.position !== 'absolute') {
+          var sq = hexOf(p.backgroundColor), sw = parseFloat(p.width), sh = parseFloat(p.height), wq = ps === '::before' && wordsBox(el);
+          if (sq && sw > 2 && sh > 2 && wq && cs.display === 'flex' && cs.flexDirection === 'column') {
+            var sc0 = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+            var top0 = wq.top - (parseFloat(p.marginBottom) + sh) * sc0, mid = (r.left + r.right) / 2;
+            var q0 = box({ left: mid - sw * sc0 / 2, top: top0, right: mid + sw * sc0 / 2, bottom: top0 + sh * sc0 });
+            fills.push({ k: 'rect', x: q0.x, y: q0.y, w: q0.w, h: q0.h, fill: sq, z: z });
+          }
+          return;
+        }
         var left = parseFloat(p.left), width = parseFloat(p.width), top = parseFloat(p.top), bottom = parseFloat(p.bottom);
         var bt = parseFloat(p.borderTopWidth) || 0, hgt = (parseFloat(p.height) || 0) + bt;
         var x = b.x + (isNaN(left) ? b.w - parseFloat(p.right) - width : left);
         var y = isNaN(top) ? b.y + b.h - (bottom || 0) - hgt : b.y + top;
-        if (bt > 0) rule(x, y + bt / 2, x + width, y + bt / 2, bt, hexOf(p.borderTopColor), p.borderTopStyle === 'double');
-        else if (hexOf(p.backgroundColor) && hgt <= 2) rule(x, y + hgt / 2, x + width, y + hgt / 2, Math.max(hgt, 1), hexOf(p.backgroundColor));
+        if (bt > 0) rule(x, y + bt / 2, x + width, y + bt / 2, bt, hexOf(p.borderTopColor), p.borderTopStyle === 'double', z);
+        else if (hexOf(p.backgroundColor) && hgt <= 2) rule(x, y + hgt / 2, x + width, y + hgt / 2, Math.max(hgt, 1), hexOf(p.backgroundColor), false, z);
       });
     });
     $$('img', pg).forEach(function (im) {
@@ -954,9 +1031,11 @@
       if (!r0.width || !r0.height || cs.display === 'none') return;
       var r = shown(im, pg, r0);
       if (!r) return;
-      var b = box(r), it = { k: 'img', x: b.x, y: b.y, w: b.w, h: b.h };
+      var b = box(r), it = { k: 'img', x: b.x, y: b.y, w: b.w, h: b.h, z: zOf(im) };
       var src = im.currentSrc || im.src;
-      if (hidden(im, it)) return;
+      // (What a box set over it hides stays hidden: the boxes are stacked as
+      // here, each over a white ground; so a headline half hidden by a photo
+      // shows its ends, as here.)
       if (/\.svg([?#]|$)/i.test(src)) {
         try { it.data = drawing(im, { width: r0.width * k, height: r0.height * k }, cs.filter); } catch (e) { return; }
       } else {
@@ -969,17 +1048,32 @@
       var wb = t && wordsBox(el);
       var r = wb && shown(el, pg, wb);
       if (!r) return;
+      t = linesOf(el, shown(el, pg, el.getBoundingClientRect()) || r);
+      if (!t) return;
       var b = box(r), cs = getComputedStyle(el);
+      // The frame keeps the words' edge on the side they are set against and
+      // reaches the element's own edge (its content box) on the other, so a
+      // line takes no less room in InDesign than here.
+      var er = el.getBoundingClientRect(), sc = el.offsetWidth ? er.width / el.offsetWidth : 1;
+      var cl = er.left + (parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft)) * sc, cr = er.right - (parseFloat(cs.borderRightWidth) + parseFloat(cs.paddingRight)) * sc;
+      var ta = cs.textAlign, wl = r.left, wr = r.right;
+      if (/center/.test(ta)) { var room = Math.min(wl - cl, cr - wr); if (room > 0) { wl -= room; wr += room; } }
+      else if (ta === 'right' || ta === 'end') wl = Math.min(wl, Math.max(cl, er.left));
+      else wr = Math.max(wr, Math.min(cr, er.right));
+      var vis = shown(el, pg, er) || r; // not past what the boxes around it show
+      wl = Math.max(wl, Math.min(r.left, vis.left)); wr = Math.min(wr, Math.max(r.right, vis.right));
+      var c0 = box({ left: wl, top: r.top, right: wr, bottom: r.bottom });
+      b.x = c0.x; b.w = c0.w;
       var m = /matrix\(([-\d.]+)/.exec(cs.transform);
       var pa = paraOf(cs, t);
       // A frame grows to hold its text in another face, except where the
       // e-paper itself cuts the text short (a clamped intro or teaser);
       // text that never wraps here grows sideways too.
       var cut = el.matches('.np-intro') || (cs.webkitLineClamp && cs.webkitLineClamp !== 'none');
-      var it = { k: 'text', x: b.x - 1, y: b.y, w: b.w + 3, h: b.h + 2, fit: !cut, paras: [pa] };
+      var it = { k: 'text', x: b.x - 1, y: b.y, w: b.w + 3, h: b.h + 2, fit: !cut, paras: [pa], z: zOf(el) };
       it.one = !cut && Math.round(b.h / pa.lead) <= t.split('\n').length;
       if (m) it.hscale = +m[1] * 100;
-      if (!hidden(el, it)) texts.push(it);
+      texts.push(it);
     });
     // The text, column by column as it is set here, its paragraphs (a brief's
     // headline and text) in their own type. A column holding more than one
@@ -1001,7 +1095,7 @@
         var parts = n.classList.contains('np-bitem') || head ? $$(':scope > *', n) : [n];
         if (head && !parts.length) parts = [n];
         parts.forEach(function (q) {
-          var t = q.innerText.replace(/\s+/g, ' ').trim();
+          var t = linesOf(q, r);
           if (t) cur.paras.push(paraOf(getComputedStyle(q), t));
         });
         if (head) flush();
@@ -1013,8 +1107,8 @@
         // column's top too); the last ends at the column's foot.
         var top = Math.max(cb.y, yOf(run.top));
         var bottom = i === runs.length - 1 ? cb.y + cb.h : Math.min(cb.y + cb.h, yOf(run.bottom));
-        var it = { k: 'text', x: cb.x, y: top, w: cb.w + 1, h: Math.max(4, bottom - top) + 1, cols: 1, paras: run.paras };
-        if (!hidden(el, it)) texts.push(it);
+        var it = { k: 'text', x: cb.x, y: top, w: cb.w + 1, h: Math.max(4, bottom - top) + 1, cols: 1, paras: run.paras, z: zOf(el) };
+        texts.push(it);
       });
     });
     sel.forEach(function (s) { s.classList.add('sel'); });
@@ -1022,7 +1116,9 @@
       name: 'DailyStar_' + (EP.date || '') + '_' + (pg.dataset.group ? pg.dataset.group + '_' : '') + 'P' + pg.dataset.gno + '_' + (pg.dataset.name || '').replace(/&/g, 'and'),
       width: dm.w, height: dm.h,
       margins: dm.w < 900 ? [24, 24, 24, 24] : [30, 36, 36, 36],
-      items: fills.concat(pics, rules, texts)
+      // Stacked as here: what stands higher is made later, so it is on top
+      // (each box's ground, photos, rules, then its text).
+      items: fills.concat(pics, rules, texts).sort(function (a, b) { return (a.z || 0) - (b.z || 0); })
     };
   }
   function inddHelp() {

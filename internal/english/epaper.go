@@ -98,9 +98,12 @@ func leadScore(a Article) int {
 //     news is theirs alone), then the Dhaka Edition's pages in order;
 //  2. a page with places left takes any news of its edition;
 //  3. a page still without a story takes whatever of the day is left;
-//  4. a page holding less text than the paper set on it takes more, as
-//     spares set under a story too short for its box: of its own kind
-//     first, then any news of its edition.
+//  4. a page holding less text than its boxes hold takes more stories, as
+//     spares set under a story too short for its box. The day's news is
+//     shared out: the page shortest of its text takes the next story, of
+//     its own kind or its edition's news while there is any; then, so no
+//     page is left with gaps (a supplement's own news runs short first),
+//     whatever of the day is left.
 func layoutEdition(stories []Article, day time.Time) []EditionPage {
 	stories = dropRepeats(stories)
 	used := map[string]bool{}
@@ -122,9 +125,10 @@ func layoutEdition(stories []Article, day time.Time) []EditionPage {
 				continue
 			}
 			plan := planForTitle(group, lp.Title)
+			need := lp.textNeed() * 9 / 10
 			slots = append(slots, &slot{
 				page:  EditionPage{Name: plan.name, Group: group, Layout: layoutKey(pd, ei, lp.No)},
-				fill:  pageFill{plan: plan, group: group, max: max, short: lp.textNeed() * 9 / 10},
+				fill:  pageFill{plan: plan, group: group, max: max, need: need, short: need},
 				front: group == "" && lp.Title == "FRONT",
 			})
 		}
@@ -178,19 +182,38 @@ func layoutEdition(stories []Article, day time.Time) []EditionPage {
 		}
 	}
 	// 4.
-	for _, s := range slots {
-		for _, match := range []func(Article) bool{s.fill.plan.match, s.fill.plan.loose, s.fill.any()} {
-			if match == nil {
-				continue
+	share := func(kinds func(*slot) []func(Article) bool) {
+		done := map[*slot]bool{} // nothing of these kinds is left for it
+		for {
+			var best *slot // the page shortest of its text, for its size
+			for _, s := range slots {
+				if done[s] || s.fill.short <= 0 || len(s.page.Stories) >= s.fill.max+maxSpares {
+					continue
+				}
+				if best == nil || s.fill.short*best.fill.need > best.fill.short*s.fill.need {
+					best = s
+				}
 			}
-			for _, a := range pickStories(stories, used, match, false) {
-				if s.fill.short <= 0 || len(s.page.Stories) >= s.fill.max+12 {
+			if best == nil {
+				return
+			}
+			done[best] = true
+			for _, match := range kinds(best) {
+				if match == nil {
+					continue
+				}
+				if c := pickStories(stories, used, match, false); len(c) > 0 {
+					add(best, c[0])
+					delete(done, best)
 					break
 				}
-				add(s, a)
 			}
 		}
 	}
+	share(func(s *slot) []func(Article) bool {
+		return []func(Article) bool{s.fill.plan.match, s.fill.plan.loose, s.fill.any()}
+	})
+	share(func(*slot) []func(Article) bool { return []func(Article) bool{homeNews, notOpinion} })
 	// Only a page nothing at all was left for is not printed.
 	var out []EditionPage
 	for _, s := range slots {
@@ -202,14 +225,18 @@ func layoutEdition(stories []Article, day time.Time) []EditionPage {
 	return out
 }
 
-// pageFill is how much text a laid-out page lacks of the paper's, and how
-// many places it has.
+// pageFill is how much text a page's boxes hold (need) and how much of it
+// its stories still lack (short), and how many places it has.
 type pageFill struct {
 	plan  titlePlan
 	group string
 	max   int
+	need  int
 	short int
 }
+
+// maxSpares is the most stories a page takes beyond its places.
+const maxSpares = 12
 
 // any is the news any page of an edition may take: the supplement's own, or
 // for the Dhaka Edition anything but the supplements' and the opinion pages'.
@@ -316,8 +343,10 @@ func sameNews(a, b map[string]bool) bool {
 // page plans again (5, taken out as 6 on 2026-11-19), now of the very day's
 // paper, the boxes stretched over its advertisements' space. 8: every page
 // of the paper printed. 9: pages take their places before any page its
-// spares, so a supplement's pages are not left without news.
-const editionLayout = 9
+// spares, so a supplement's pages are not left without news. 10: a box holds
+// what its size holds, and the pages short of text share out the day's news,
+// a supplement's too once its own runs out.
+const editionLayout = 10
 
 // onOwnPlans reports whether an edition was set on the Star's paper of its
 // own date.
@@ -377,8 +406,10 @@ func ensureEdition(db *gorm.DB, now time.Time) error {
 func editionStories(db *gorm.DB, now time.Time) ([]Article, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, dhaka)
 	var stories []Article
+	// Up to 400: the pages short of text take the day's news beyond their
+	// places, so that no page is left with gaps.
 	db.Where("published_at >= ? AND published_at < ?", midnight.Add(-24*time.Hour), midnight).
-		Order("published_at desc").Limit(200).Find(&stories)
+		Order("published_at desc").Limit(400).Find(&stories)
 	if len(stories) >= minEditionStories {
 		return stories, nil
 	}

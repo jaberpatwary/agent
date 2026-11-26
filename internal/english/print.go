@@ -483,21 +483,37 @@ func textLen(a Article) int {
 	return len(a.Summary)
 }
 
-// textNeed is how much text the paper set on a page, in its story and IN
-// BRIEF boxes (a box's own count, else what its size holds).
+// textNeed is how much text a page's story and IN BRIEF boxes hold: each
+// box what the paper set in it or what its size holds, whichever is more (a
+// box grown over the paper's advertisements holds more than the paper's own
+// story did).
 func (p printPage) textNeed() int {
 	n := 0
 	for _, b := range p.Boxes {
 		if b.Kind != "story" && b.Kind != "brief" {
 			continue
 		}
-		if b.Chars > 0 {
-			n += b.Chars
-		} else {
-			n += b.W * b.H / 9
-		}
+		n += max(b.Chars, boxRoom(b))
 	}
 	return n
+}
+
+// textPerArea is how many characters our type sets in a square unit of a
+// story box: text of 9.2 on 9.8 in columns of 145 with 14 between, about 35
+// characters to a line, less what the headline takes.
+const textPerArea = 0.019
+
+// boxRoom is how much text a box's size holds, its pictures left out.
+func boxRoom(b printBox) int {
+	area := b.W * b.H
+	for _, q := range b.Pics {
+		w := min(b.X+b.W, q[0]+q[2]) - max(b.X, q[0])
+		h := min(b.Y+b.H, q[1]+q[3]) - max(b.Y, q[1])
+		if w > 0 && h > 0 {
+			area -= w * h
+		}
+	}
+	return int(float64(max(area, 0)) * textPerArea)
 }
 
 // paperDate is the date as the paper prints it: "TUESDAY NOVEMBER 17, 2026".

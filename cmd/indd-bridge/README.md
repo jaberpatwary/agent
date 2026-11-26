@@ -55,14 +55,47 @@ allowed besides `http://localhost:8081` and `http://127.0.0.1:8081`),
   seconds gone; the bridge logs each page's timings to
   `%LOCALAPPDATA%\DailyStar\indd-bridge\bridge.log`.
 
+## The page as it is on screen
+
+The `.indd` is the page as the e-paper draws it, and stays so wherever it is
+opened:
+
+- **Lines**: every line of text ends where it ends on screen (a forced line
+  break; a word the browser hyphenated keeps its hyphen), and InDesign adds
+  no hyphens of its own. Justified lines only widen their word spaces, as a
+  browser does, and a word alone on its line stays at the left.
+- **Photos** are kept inside the `.indd` (embedded), not linked, so they are
+  there on any computer, at any time.
+- **Stacking**: a box set over another (a quote, an inset photo) is over it
+  in InDesign too, on its white ground, hiding what it hides on screen.
+- A teaser the e-paper cuts short ends in "…" as on screen.
+
 ## Fonts
 
-The pages are set in The Daily Star's faces: **Denton Condensed** (headlines),
-**Tinos** (text), **Fira Sans Extra Condensed** (teasers). Install them on the
-computer for the exact look. Where one is missing the bridge uses Times New
-Roman / Arial Narrow and narrows it so lines break about where they do on the
-page; InDesign lists those under *Type › Find Font*, and installing the face
-afterwards brings the real one back.
+The pages are set in the e-paper's faces: **Denton Condensed Test**
+(headlines, the site's own web font), **Tinos** (text) and **Fira Sans Extra
+Condensed** (the front page's teasers); Denton holds letters and figures
+only, so quotes, colons, brackets and dashes in a headline come from
+**Georgia**, as in the browser (Georgia and Times New Roman come with
+Windows). An `.indd` cannot carry its fonts, so install them once on every
+computer that makes or opens the pages, then restart InDesign:
+
+- **No script there**: copy the font pack `DailyStar e-paper fonts.zip` to
+  the computer (one is on the Desktop of the computer that runs the bridge),
+  right-click it > *Extract All*, select all the fonts > right-click >
+  *Install* (no administrator needed). The pack says so inside, in English
+  and Bangla.
+- **Or** run `powershell -ExecutionPolicy Bypass -File install-fonts.ps1`,
+  which turns the site's Denton web fonts in `web/en/static/fonts` into
+  TrueType, fetches Tinos and Fira from Google Fonts and installs them for
+  this Windows user. `install-fonts.ps1 -Zip <file.zip>` makes the font pack.
+
+A page opened before its fonts are installed shows them as missing (pink);
+nothing in it moves meanwhile (its lines and frames are fixed), so once the
+fonts are installed and the page is opened again, it is as on the e-paper.
+Where a face is missing when the bridge makes a page, it uses Times New
+Roman / Arial Narrow, narrowed; the page then no longer matches the screen
+exactly.
 
 ## Notes
 

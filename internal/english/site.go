@@ -296,6 +296,7 @@ func (s *site) epaper(c *gin.Context) {
 		if placeholderImage(a.ImageURL) { // an outlet's "no image" picture
 			a.ImageURL = ""
 		}
+		a.Title, a.Summary, a.Content = narrowNBSP.Replace(a.Title), narrowNBSP.Replace(a.Summary), narrowNBSP.Replace(a.Content)
 		byID[a.ID.String()] = a
 	}
 	drawn, groups, main := drawPages(ed.Date, pages, byID)
@@ -310,6 +311,12 @@ func (s *site) epaper(c *gin.Context) {
 		"InDesign": onThisComputer(c.Request),
 	})
 }
+
+// narrowNBSP turns the narrow no-break space some rewrites put inside a name
+// or a date ("Sheikh Hasina", "16 December") into a plain no-break space:
+// the e-paper's faces set the narrow one so thin it reads as no space at all
+// ("SheikhHasina").
+var narrowNBSP = strings.NewReplacer(" ", " ")
 
 // onThisComputer tells whether the page was asked for by a browser on the
 // computer the portal runs on (http://localhost:8081, http://127.0.0.1:8081).

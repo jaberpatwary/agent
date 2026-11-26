@@ -131,20 +131,37 @@ body.ep-sticky .ep-clip-tools { top: 70px; }
 .ep-clip-tools button[data-listen] svg circle { color: var(--blue); }
 .ep-clip-body { flex: 1; padding: 30px 64px 30px 50px; }
 .ep-clip-share { top: 66px; right: 30px; }
-/* Text View, as The Daily Star's e-paper sets a story: a big serif headline,
-   the deck, the picture, the byline with a bar, then the text. */
-/* Measured on epbeta.thedailystar.net: headline 36/54px bold, deck 20/30px,
-   byline and text 16/24px, paragraphs 16px apart, all #303030. */
-.ep-read { max-width: 760px; font-family: "Times New Roman", Tinos, Times, serif; color: #303030; --fs: 16px; }
-.ep-read h2 { font-size: calc(var(--fs) * 2.25); font-weight: 700; line-height: 1.5; margin: 0 0 15px; color: #303030; }
-.ep-read .ep-intro { font-size: calc(var(--fs) * 1.25); line-height: 1.5; margin: 0 0 15px; color: #303030; }
-.ep-read figure { margin: 0 0 18px; }
+/* Text View, set as the printed paper sets the story (what the Star's own
+   e-paper shows in its Image View): a big headline in a light weight, the
+   deck in bold, the byline in bold capitals after a bar, then the text in a
+   column as narrow as the print's, every paragraph after the first
+   indented, ragged right, black. The print's faces are the Star's own; the
+   nearest free ones stand in: Roboto Serif, narrowed, for the headline,
+   deck and byline, and Literata for the text, which breaks its lines where
+   the print does. Measured on the print of 26 Nov 2026 (front page,
+   "Hasina's return plan ..."): headline 66 on 64, deck 38, byline 25 after
+   a bar of 7, text 22.5 on 27.8 in a column of 459, indents 1.35em.
+   --fs is the reader's size (font-inc steps it 16 to 22); --px, the text
+   size, is 1.4 times it, so 16 sets the print's own size. */
+.ep-read { --fs: 16px; --px: calc(var(--fs) * var(--scale, 1.4)); max-width: calc(var(--px) * 20.4); font: 400 var(--px)/1.235 Literata, "Times New Roman", Tinos, serif; letter-spacing: -.012em; color: #111; }
+.ep-read h2 { font: 400 calc(var(--px) * 2.93)/.97 "Roboto Serif", Georgia, serif; font-stretch: 77%; letter-spacing: -.01em; margin: 0 0 6px; color: #111; }
+/* Our headlines run longer than the print's: a longer one is set smaller,
+   to keep to about three lines. */
+.ep-read h2.ep-head-m { font-size: calc(var(--px) * 2.3); line-height: 1; }
+.ep-read h2.ep-head-s { font-size: calc(var(--px) * 1.95); line-height: 1.02; }
+.ep-read .ep-intro { font: 700 calc(var(--px) * 1.69)/1.2 "Roboto Serif", Georgia, serif; font-stretch: 82%; letter-spacing: -.01em; margin: 0 0 14px; color: #111; }
+/* A deck of a sentence or two (most of ours) is set smaller and lighter. */
+.ep-read .ep-intro-long { font-size: calc(var(--px) * 1.06); font-weight: 400; line-height: 1.24; font-stretch: 86%; letter-spacing: 0; }
+.ep-read figure { margin: 0 0 16px; }
 .ep-read figure img { width: 100%; height: auto; display: block; }
-.ep-read figcaption { font-size: var(--fs); font-weight: 700; line-height: 1.5; color: #303030; margin-top: 8px; }
-.ep-read .ep-byline { font-size: var(--fs); font-weight: 700; text-transform: uppercase; border-left: 4px solid #303030; padding-left: 10px; line-height: 1.1; margin: 0 0 16px; }
-.ep-read .ep-text p { font-size: var(--fs); line-height: 1.5; margin: 0 0 16px; }
-.ep-read .ep-source { font: 14px var(--ui); color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; }
+.ep-read figcaption { font: 700 calc(var(--px) * .7)/1.3 "Roboto Serif", Georgia, serif; font-stretch: 86%; letter-spacing: 0; text-transform: uppercase; color: #111; margin-top: 6px; }
+.ep-read .ep-byline { font: 700 calc(var(--px) * 1.11)/1 "Roboto Serif", Georgia, serif; font-stretch: 82%; letter-spacing: 0; text-transform: uppercase; border-left: .28em solid #111; padding-left: .36em; margin: 0 0 16px; }
+.ep-read h2 + figure, .ep-read h2 + .ep-byline { margin-top: 18px; }
+.ep-read .ep-text p { margin: 0; }
+.ep-read .ep-text p + p { text-indent: 1.35em; }
+.ep-read .ep-source { font: 14px var(--ui); letter-spacing: 0; color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; margin-top: 22px; }
 .ep-read hr { border: 0; border-top: 2px solid #222; margin: 28px 0 18px; }
+.ep-pop-body .ep-read { margin: 0 auto; }
 
 /* A printed page, in the paper's own units (1008 x 1548 broadsheet, 792 x
    1008 tabloid), scaled to the stage by epaper.js. Its boxes stand where the
@@ -365,6 +382,7 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
   .ep-stage { padding: 8px 30px; }
   .ep-clipview .ep-clip { display: none; }
   .ep-clipview .ep-stage { flex: 1; border-right: 0; }
+  .ep-read { --scale: 1.15; }
 }
 
 /* Printing: the whole edition (PDF) or the current page */

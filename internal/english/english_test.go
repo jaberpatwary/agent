@@ -496,3 +496,51 @@ func TestEditionExportReadsBack(t *testing.T) {
 		t.Errorf("read back %+v / %+v / %+v", b, got, back.Plans)
 	}
 }
+
+// A supplement's own news runs out before the day's does: its pages take the
+// day's other news, and every page gets the text its boxes hold while there
+// is news left.
+func TestShortPagesShareTheDaysNews(t *testing.T) {
+	long := "<p>" + strings.Repeat("A sentence of the story. ", 120) + "</p>" // 3,000 characters
+	var all []Article
+	for i := 0; i < 400; i++ {
+		a := story("news", "politics", i, true)
+		a.Content = long
+		all = append(all, a)
+	}
+	for i := 0; i < 3; i++ {
+		a := story("business", "economy", 1000+i, true)
+		a.Content = long
+		all = append(all, a)
+	}
+	byID := map[string]Article{}
+	for _, a := range all {
+		byID[a.ID.String()] = a
+	}
+	general := 0
+	for _, p := range layoutEdition(all, tuesday) {
+		lp, ok := printPageByKey(p.Layout)
+		if !ok {
+			t.Fatalf("%s: no plan", p.Layout)
+		}
+		have := 0
+		for _, id := range p.Stories {
+			have += textLen(byID[id])
+			if p.Group == "Business" && byID[id].Section != "business" {
+				general++
+			}
+		}
+		if need := lp.textNeed() * 9 / 10; have < need && len(p.Stories) < lp.capacity()+maxSpares {
+			t.Errorf("%s %s: %d of the %d characters its boxes hold", p.Group, p.Name, have, need)
+		}
+	}
+	if general == 0 {
+		t.Error("the Business pages took none of the day's other news")
+	}
+}
+
+func TestNarrowSpacesWiden(t *testing.T) {
+	if got := narrowNBSP.Replace("Prime Minister Sheikh Hasina returns on 16 December"); got != "Prime Minister Sheikh Hasina returns on 16 December" {
+		t.Errorf("got %q", got)
+	}
+}
