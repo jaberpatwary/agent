@@ -90,9 +90,10 @@ computer that makes or opens the pages, then restart InDesign:
   TrueType, fetches Tinos and Fira from Google Fonts and installs them for
   this Windows user. `install-fonts.ps1 -Zip <file.zip>` makes the font pack.
 
-A page opened before its fonts are installed shows them as missing (pink);
-nothing in it moves meanwhile (its lines and frames are fixed), so once the
-fonts are installed and the page is opened again, it is as on the e-paper.
+A page opened before its fonts are installed shows them as missing (pink)
+and InDesign sets the text in a stand-in, so lines may run long meanwhile.
+Its frames and line breaks are fixed, so once the fonts are installed and
+the page is opened again (unsaved), it is as on the e-paper.
 Where a face is missing when the bridge makes a page, it uses Times New
 Roman / Arial Narrow, narrowed; the page then no longer matches the screen
 exactly.

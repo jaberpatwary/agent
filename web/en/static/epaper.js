@@ -206,7 +206,9 @@
         if (n.tagName === 'P') {
           var rest = splitP(n, col, g.h);
           if (rest) list[i] = rest; else col.removeChild(n);
-        } else if (col.children.length > 1) {
+        } else if (col.children.length > 1 || ((n.classList.contains('np-stackhead') || n.tagName === 'FIGURE') && g.y + g.h < box.offsetHeight - LH * 2)) {
+          // It starts the next stretch: so does a headline or photo too big
+          // for a stretch that ends on a picture, not to run over it.
           col.removeChild(n);
         } else {
           i++; // a brief longer than a whole column keeps what fits
@@ -271,15 +273,17 @@
     var W = box.offsetWidth, H = box.offsetHeight, cols = +box.dataset.cols || 1;
     var pics = $$(':scope > .np-pic', box).map(rectOf);
     var obst = pics.map(function (p) { return { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 8 }; });
-    // A smaller box set over this one (a quote, a fact box): the text runs round it.
-    var me = rectOf(box);
+    // A smaller box set over this one (a quote, a fact box, a photo): the
+    // text runs round it, and the headline is set clear of it.
+    var me = rectOf(box), insets = [];
     $$('.np-box', box.parentNode).forEach(function (o) {
       if (o === box || o.classList.contains('np-empty')) return;
       var r = rectOf(o);
       if (r.w * r.h >= me.w * me.h) return;
       var x1 = Math.max(r.x, me.x), y1 = Math.max(r.y, me.y), x2 = Math.min(r.x + r.w, me.x + me.w), y2 = Math.min(r.y + r.h, me.y + me.h);
-      if (x2 - x1 > 4 && y2 - y1 > 4) obst.push({ x: x1 - me.x - 8, y: y1 - me.y - 6, w: x2 - x1 + 16, h: y2 - y1 + 12 });
+      if (x2 - x1 > 4 && y2 - y1 > 4) insets.push({ x: x1 - me.x - 8, y: y1 - me.y - 6, w: x2 - x1 + 16, h: y2 - y1 + 12 });
     });
+    obst = obst.concat(insets);
     if (box.classList.contains('np-k-photo')) {
       // The photos take the whole box above their caption, so a box grown
       // over the paper's advertisements is not left with empty room.
@@ -307,7 +311,7 @@
       return;
     }
     var head = box.querySelector(':scope > .np-head, :scope > .np-brief-head');
-    if (head) obst.push(head.classList.contains('np-head') ? placeHead(box, head, W, H, pics) : { x: 0, y: 0, w: W, h: head.offsetHeight + 4 });
+    if (head) obst.push(head.classList.contains('np-head') ? placeHead(box, head, W, H, pics.concat(insets)) : { x: 0, y: 0, w: W, h: head.offsetHeight + 4 });
     var list = box.classList.contains('np-k-jump') ? (jumps[box.dataset.jump] || []).map(function (n) { return n.cloneNode(true); }) : textItems(box.querySelector('.np-src'));
     if (!list.length) return;
     // Stories set under this one (fillBox): each under its own headline.
@@ -395,25 +399,36 @@
   }
   function fits(box) { return box._fill && !box._fill.rest; }
   // The next story to set under a box's own: a box kept for a story's rest
-  // takes its own story first, then the page's spares.
+  // takes its own story first, then the page's spares (anyPage: those of
+  // any page of its edition; 'all': of any page at all).
   function nextSpare(box, anyPage) {
     var alt = box.querySelector(':scope > template.np-alt');
     if (alt && !alt.dataset.used) return alt;
     var pg = box.closest('.np-page');
-    var from = anyPage ? $$('.np-page').filter(function (p) { return p.dataset.group === pg.dataset.group; }) : [pg];
+    var from = anyPage === 'all' ? pages : anyPage ? $$('.np-page').filter(function (p) { return p.dataset.group === pg.dataset.group; }) : [pg];
     for (var i = 0; i < from.length; i++) {
       var t = $$('template.np-spare', from[i]).filter(function (t) { return !t.dataset.used; })[0];
       if (t) return t;
     }
     return null;
   }
+  // Whether a story set under a box's own shows, besides its headline, a
+  // line of its text under it (an IN BRIEF item, whether it shows at all).
+  function showsText(box, t) {
+    var h = box.querySelector('.np-col [data-story="' + t.dataset.story + '"]');
+    if (!h) return false;
+    if (h.classList.contains('np-bitem')) return true;
+    for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.tagName === 'P') return true;
+    return false;
+  }
   // No room in a box is left empty. A story shorter than its box first gets
   // its photo (at the top of the box, as the paper sets one), and the photo
   // grows, no deeper than it is wide, until the text just reaches the foot of
-  // the box; while a fifth of the box is still empty, another story of the
+  // the box; while an eighth of the box is still empty, another story of the
   // page is set under it, under its own headline, as the paper runs two
-  // stories down a column; what is left is taken up by larger type, up to
-  // 1.45 times, the most that still fits (the IN BRIEF column too).
+  // stories down a column (one with no room for a line under its headline is
+  // taken out again); what is left is taken up by larger type, up to 1.45
+  // times, the most that still fits (the IN BRIEF column too).
   function fillBox(box, anyPage) {
     var story = box.classList.contains('np-k-story'), jump = box.classList.contains('np-k-jump');
     if (!(story || jump || box.classList.contains('np-k-brief')) || !fits(box) || emptyShare(box) < 0.04) return;
@@ -461,12 +476,18 @@
       if (emptyShare(box) < 0.04) return;
     }
     if (story || jump || box.classList.contains('np-k-brief')) {
-      for (var n = 0; n < 10 && fits(box) && emptyShare(box) >= (story || jump ? 0.2 : 0.12); n++) {
+      for (var n = 0; n < 10 && fits(box) && emptyShare(box) >= 0.12; n++) {
         var t = nextSpare(box, anyPage);
         if (!t) break;
         t.dataset.used = '1';
         box._stack = (box._stack || []).concat([t]);
         relay(box);
+        if (!fits(box) && !showsText(box, t)) {
+          box._stack.pop();
+          delete t.dataset.used;
+          relay(box);
+          break;
+        }
       }
       if (!fits(box)) { endOnSentence($$(':scope > .np-col', box).pop()); return; }
       if (emptyShare(box) < 0.04) return;
@@ -535,11 +556,14 @@
         try { useAlt(b); } catch (e) { b.classList.add('np-empty'); }
       }
     });
-    // A box a fifth empty still takes a spare of another page of its edition.
-    $$('.np-box').forEach(function (b) {
-      if (fits(b) && emptyShare(b) >= 0.2) {
-        try { fillBox(b, true); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
-      }
+    // A box an eighth empty still takes a spare of another page of its
+    // edition, and then, so that no page keeps a gap, of any page.
+    [true, 'all'].forEach(function (anyPage) {
+      $$('.np-box').forEach(function (b) {
+        if (fits(b) && emptyShare(b) >= 0.12) {
+          try { fillBox(b, anyPage); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
+        }
+      });
     });
   }
 

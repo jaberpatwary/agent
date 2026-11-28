@@ -110,6 +110,9 @@ func edGroup(name string) (string, bool) {
 func (p printPage) capacity() int {
 	n := 0
 	for _, b := range p.Boxes {
+		if p.inMast(b) {
+			continue
+		}
 		switch b.Kind {
 		case "story", "photo", "jump":
 			n++
@@ -118,6 +121,15 @@ func (p printPage) capacity() int {
 		}
 	}
 	return n
+}
+
+// inMast reports a box standing mostly where the page has its nameplate or
+// folio, above where its stories start: the band at the top of the Star's
+// Sport page, with the small picture it sets in it, and the like. It takes
+// no story; the page's own nameplate is drawn there.
+func (p printPage) inMast(b printBox) bool {
+	above := min(p.Top, b.Y+b.H) - b.Y
+	return p.Top > 0 && above*2 > b.H
 }
 
 // titlePlan is what a page of the paper prints, by its title: our name for
@@ -340,7 +352,7 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 	// set in them (else their size), in the plan's order on the front page.
 	order := []int{}
 	for i, b := range p.Boxes {
-		if b.Kind == "story" {
+		if b.Kind == "story" && !p.inMast(b) {
 			order = append(order, i)
 		}
 	}
@@ -359,6 +371,10 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 	}
 	story := 0
 	for i, b := range p.Boxes {
+		if p.inMast(b) { // drawn by no story (Has stays false)
+			out[i] = drawnBox{Idx: i, Kind: "mast", X: b.X, Y: b.Y, W: b.W, H: b.H}
+			continue
+		}
 		d := drawnBox{Idx: i, Kind: b.Kind, X: b.X, Y: b.Y, W: b.W, H: b.H, Cols: pageCols(b.W),
 			Heads: b.Heads, Kicker: b.Kicker, Byline: b.Byline, to: b.To}
 		for _, q := range b.Pics {
@@ -427,6 +443,10 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 		}
 	}
 	// The briefs and the quotes come after the stories have their places.
+	// A story is quoted once on a page: a quote box set in a story whose quote
+	// another box already shows (the paper's quote box may hold a smaller
+	// one) is left empty, and its story's text runs there.
+	quoted := map[string]bool{}
 	for i := range out {
 		switch out[i].Kind {
 		case "quote":
@@ -439,11 +459,14 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 					cands = append(cands, d)
 				}
 			}
-			cands = append(cands, out...)
+			if len(cands) == 0 {
+				cands = out
+			}
 			for _, d := range cands {
-				if d.Kind == "story" && d.Has && !d.Story.Brief() {
+				if d.Kind == "story" && d.Has && !d.Story.Brief() && !quoted[d.Story.ID.String()] {
 					if s := quoteOf(d.Story.Content); s != "" {
 						out[i].Quote, out[i].Story, out[i].Has = s, d.Story, true
+						quoted[d.Story.ID.String()] = true
 						break
 					}
 				}
@@ -490,7 +513,7 @@ func textLen(a Article) int {
 func (p printPage) textNeed() int {
 	n := 0
 	for _, b := range p.Boxes {
-		if b.Kind != "story" && b.Kind != "brief" {
+		if (b.Kind != "story" && b.Kind != "brief") || p.inMast(b) {
 			continue
 		}
 		n += max(b.Chars, boxRoom(b))

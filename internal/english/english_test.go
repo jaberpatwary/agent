@@ -539,6 +539,50 @@ func TestShortPagesShareTheDaysNews(t *testing.T) {
 	}
 }
 
+// The band at the top of the Star's Sport page (its nameplate, with a small
+// picture) is no place for a story: the page draws its own nameplate there.
+func TestNameplateBandTakesNoStory(t *testing.T) {
+	p := printPage{No: 11, Title: "SPORT", W: 1008, H: 1548, Top: 150, Boxes: []printBox{
+		{X: 35, Y: 37, W: 937, H: 155, Kind: "photo", Pics: [][4]int{{693, 58, 86, 87}}},
+		{X: 36, Y: 214, W: 688, H: 772, Kind: "story"},
+	}}
+	if n := p.capacity(); n != 1 {
+		t.Errorf("capacity %d, want 1", n)
+	}
+	all := sampleStories()
+	boxes, _ := fillBoxes(p, all[:3])
+	if boxes[0].Has || !boxes[1].Has {
+		t.Errorf("nameplate band has a story: %v, story box: %v", boxes[0].Has, boxes[1].Has)
+	}
+}
+
+// A quote box the paper set inside another (both in one story) does not
+// repeat the story's quote.
+func TestAStoryIsQuotedOnce(t *testing.T) {
+	a := story("sports", "cricket", 1, true)
+	a.Content = "<p>One.</p><p>Two.</p><p>Three.</p><p>“We know that conditions are tough, and our batters could not adapt to them,” he said.</p><p>Five.</p>"
+	p := printPage{No: 11, Title: "SPORT", W: 1008, H: 1548, Top: 150, Boxes: []printBox{
+		{X: 36, Y: 214, W: 688, H: 772, Kind: "story"},
+		{X: 210, Y: 609, W: 339, H: 370, Kind: "quote"},
+		{X: 230, Y: 826, W: 300, H: 134, Kind: "quote"},
+	}}
+	boxes, _ := fillBoxes(p, []Article{a})
+	if boxes[1].Quote == "" {
+		t.Fatal("the story's quote box has no quote")
+	}
+	if boxes[2].Has {
+		t.Errorf("the inner quote box repeats the quote %q", boxes[2].Quote)
+	}
+}
+
+func TestStrayBackslashesGo(t *testing.T) {
+	a := Article{Title: `Minister says \"no pressure\"`, Summary: "Plain.", Content: `<p>duties. \&#34;She keeps saying she will return.\&#34; It\&#39;s</p>`}
+	a.AfterFind(nil)
+	if a.Title != `Minister says "no pressure"` || a.Content != `<p>duties. &#34;She keeps saying she will return.&#34; It&#39;s</p>` || a.Summary != "Plain." {
+		t.Errorf("got %q / %q / %q", a.Title, a.Summary, a.Content)
+	}
+}
+
 func TestNarrowSpacesWiden(t *testing.T) {
 	if got := narrowNBSP.Replace("Prime Minister Sheikh Hasina returns on 16 December"); got != "Prime Minister Sheikh Hasina returns on 16 December" {
 		t.Errorf("got %q", got)

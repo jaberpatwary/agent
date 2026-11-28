@@ -43,10 +43,23 @@ func (a *Article) BeforeCreate(*gorm.DB) error {
 }
 
 // AfterFind drops the "Details" link text Dhaka Tribune's feed ends its
-// summaries with, from stories stored before the reader dropped it.
+// summaries with, from stories stored before the reader dropped it, and the
+// backslash a rewrite now and then left before a quote mark (\"She said).
 func (a *Article) AfterFind(*gorm.DB) error {
 	a.Summary = strings.TrimSuffix(a.Summary, " Details")
+	a.Title, a.Summary, a.Content = unslash(a.Title), unslash(a.Summary), unslash(a.Content)
 	return nil
+}
+
+// strayBackslash: a backslash before a quote mark, as text or as an HTML
+// entity, that a twice-escaped AI answer leaves in the story.
+var strayBackslash = strings.NewReplacer(`\&#34;`, `&#34;`, `\&#39;`, `&#39;`, `\&quot;`, `&quot;`, `\"`, `"`, `\'`, `'`)
+
+func unslash(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+	return strayBackslash.Replace(s)
 }
 
 // Brief reports whether only a summary may be shown (the story could not be

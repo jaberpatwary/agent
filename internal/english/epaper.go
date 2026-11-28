@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -345,7 +346,8 @@ func sameNews(a, b map[string]bool) bool {
 // of the paper printed. 9: pages take their places before any page its
 // spares, so a supplement's pages are not left without news. 10: a box holds
 // what its size holds, and the pages short of text share out the day's news,
-// a supplement's too once its own runs out.
+// a supplement's too once its own runs out; a box in a page's nameplate band
+// (the Sport page's) takes no story.
 const editionLayout = 10
 
 // onOwnPlans reports whether an edition was set on the Star's paper of its
@@ -398,6 +400,29 @@ func ensureEdition(db *gorm.DB, now time.Time) error {
 			Updates(map[string]any{"pages": string(raw), "layout": editionLayout}).Error
 	}
 	return db.Create(&Edition{Date: date, Pages: string(raw), Layout: editionLayout}).Error
+}
+
+// relayRecent lays out again the editions of the week before today that were
+// made with older layout rules, so the recent papers in the date list have
+// no gaps either. Only editions that exist are touched.
+func relayRecent(db *gorm.DB, now time.Time) {
+	n := 0
+	for i := 1; i <= 6; i++ {
+		d := now.AddDate(0, 0, -i)
+		day := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, dhaka)
+		var ed Edition
+		if db.Where("date = ? AND layout < ?", day.Format("2006-01-02"), editionLayout).First(&ed).Error != nil {
+			continue
+		}
+		if err := ensureEdition(db, day); err != nil {
+			log.Printf("[en] e-paper %s: %v", ed.Date, err)
+			continue
+		}
+		n++
+	}
+	if n > 0 {
+		log.Printf("[en] e-paper: %d editions of the past week laid out again by the newer rules", n)
+	}
 }
 
 // editionStories are the stories a day's edition is made from: those
