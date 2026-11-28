@@ -886,8 +886,13 @@
       box.classList.remove('ep-thumb-wait');
     });
   }
-  $$('[data-fold]').forEach(function (b) {
-    b.addEventListener('click', function () { b.closest('.ep-group').classList.toggle('open'); });
+  // A group opens and closes by a click anywhere on its head (its name or
+  // its + / −), as on the Star's e-paper; the + / − button takes the keys.
+  $$('.ep-side-head').forEach(function (h) {
+    var g = h.closest('.ep-group'), b = h.querySelector('[data-fold]');
+    var mark = function () { if (b) b.setAttribute('aria-expanded', g.classList.contains('open') ? 'true' : 'false'); };
+    h.addEventListener('click', function () { g.classList.toggle('open'); mark(); });
+    mark();
   });
 
   function storiesOn(n) {
@@ -978,7 +983,11 @@
     if (state.all) setAll(false);
     // The page list opens the Dhaka Edition or the supplement this page is in.
     var g = pageEl(state.page).dataset.group || '';
-    $$('.ep-group', side).forEach(function (x) { x.classList.toggle('open', x.dataset.group === g); });
+    $$('.ep-group', side).forEach(function (x) {
+      x.classList.toggle('open', x.dataset.group === g);
+      var b = x.querySelector('[data-fold]');
+      if (b) b.setAttribute('aria-expanded', x.dataset.group === g ? 'true' : 'false');
+    });
     draw();
     bringUp(stage);
     showThumb(side.querySelector('.ep-thumb.on'));
