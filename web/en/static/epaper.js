@@ -125,6 +125,7 @@
      2 COL 4") is set in its box on the later page ("FROM PAGE 1"). */
   var LH = 9.8, GUT = 14;
   var jumps = {};
+  var setting = true, setNote = null; // the pages are being set (setPages)
   function textItems(src) {
     var out = [];
     if (!src) return out;
@@ -650,34 +651,64 @@
     relay(box);
     fillBox(box);
   }
-  function setPages() {
-    // A page out of view has no size to measure: all are shown while the
-    // text is set, then the view is drawn again.
-    pages.forEach(function (p) { p.parentNode.style.display = 'block'; });
-    pages.forEach(function (p) {
-      // A smaller box set over a bigger one shows above it.
-      $$('.np-box', p).forEach(function (b) { b.style.zIndex = Math.max(1, 2000 - Math.round(b.offsetWidth * b.offsetHeight / 500)); });
-      rules(p);
-      $$('.np-box:not(.np-k-jump):not(.np-k-flow)', p).forEach(safeLay);
-    });
-    pages.forEach(function (p) { $$('.np-box.np-k-jump', p).forEach(safeLay); });
-    $$('.np-box.np-k-jump').forEach(function (b) {
-      if (!b.querySelector('.np-col')) {
-        try { useAlt(b); } catch (e) { b.classList.add('np-empty'); }
+  // Work done in slices of about 30 ms: between them the page answers
+  // clicks (the page list, the menu, the tools) and shows how far it is.
+  function sliced(jobs, step, done) {
+    var i = 0;
+    (function slice() {
+      var t0 = Date.now();
+      while (i < jobs.length && Date.now() - t0 < 30) {
+        try { jobs[i](); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
+        i++;
       }
+      step(i / jobs.length);
+      if (i < jobs.length) setTimeout(slice, 0); else done();
+    })();
+  }
+  function setPages(done) {
+    // A page out of view has no size to measure: all are shown while the
+    // text is set (those not in view kept out of sight), then the view is
+    // drawn again. The page in view is set first.
+    pages.forEach(function (p) { p.parentNode.style.display = 'block'; });
+    var t0 = Date.now(), times = EP.times = {}, jobs = [];
+    var mark = function (name) { jobs.push(function () { times[name] = Date.now() - t0; }); };
+    var order = pages.slice(), cur = pageEl(state.page);
+    order.splice(order.indexOf(cur), 1);
+    order.unshift(cur);
+    order.forEach(function (p) {
+      jobs.push(function () {
+        // A smaller box set over a bigger one shows above it.
+        $$('.np-box', p).forEach(function (b) { b.style.zIndex = Math.max(1, 2000 - Math.round(b.offsetWidth * b.offsetHeight / 500)); });
+        rules(p);
+      });
+      $$('.np-box:not(.np-k-jump):not(.np-k-flow)', p).forEach(function (b) { jobs.push(function () { safeLay(b); }); });
+    });
+    mark('boxes');
+    jobs.push(function () {
+      pages.forEach(function (p) { $$('.np-box.np-k-jump', p).forEach(safeLay); });
+      $$('.np-box.np-k-jump').forEach(function (b) {
+        if (!b.querySelector('.np-col')) {
+          try { useAlt(b); } catch (e) { b.classList.add('np-empty'); }
+        }
+      });
     });
     // A box an eighth empty still takes a spare of another page of its
     // edition, and then, so that no page keeps a gap, of any page.
     [true, 'all'].forEach(function (anyPage) {
-      $$('.np-box').forEach(function (b) {
-        if (fits(b) && emptyShare(b) >= 0.12) {
-          try { fillBox(b, anyPage); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
-        }
+      pages.forEach(function (p) {
+        jobs.push(function () {
+          $$('.np-box', p).forEach(function (b) {
+            if (fits(b) && emptyShare(b) >= 0.12) {
+              try { fillBox(b, anyPage); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
+            }
+          });
+        });
       });
     });
-    if (EP.ds) {
-      try { layFlows(); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
-    }
+    mark('gaps');
+    if (EP.ds) jobs.push(layFlows);
+    mark('continued');
+    sliced(jobs, function (f) { if (setNote) setNote.textContent = 'Setting the pages… ' + Math.round(f * 100) + '%'; }, done);
   }
 
   // The continuation pages (the Daily Star edition): the rest of every story
@@ -814,35 +845,45 @@
     });
   }
 
-  // The page list, by supplement: "1 FRONT", "2 NEWS" …, "1 BIZFRONT" …
+  // The page list, by supplement: "1 FRONT", "2 NEWS" …, "1 BIZFRONT" …:
+  // made at once, each page's number and name (a click goes to it); each
+  // page's picture is drawn in once the pages are set.
   var side = $('[data-side]');
-  function thumbs() {
+  function thumbList() {
     pages.forEach(function (p) {
       var list = side.querySelector('[data-thumbs="' + (p.dataset.group || '') + '"]');
       if (!list) return;
-      var d = dims(p);
+      var d = dims(p), k = Math.min(86 / d.w, 130 / d.h);
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'ep-thumb' + (+p.dataset.page === state.page ? ' on' : '');
       b.dataset.page = p.dataset.page;
       b.title = p.dataset.gno + ': ' + p.dataset.name;
       var box = document.createElement('div');
-      box.className = 'ep-thumb-box';
-      var copy = p.cloneNode(true);
-      copy.removeAttribute('data-page');
-      var k = Math.min(86 / d.w, 130 / d.h);
-      copy.style.transform = 'scale(' + k + ')';
+      box.className = 'ep-thumb-box ep-thumb-wait';
       box.style.width = Math.round(d.w * k) + 'px';
       box.style.height = Math.round(d.h * k) + 'px';
-      $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
-      $$('img', copy).forEach(function (i) { i.loading = 'lazy'; });
-      box.appendChild(copy);
       var label = document.createElement('span');
       label.textContent = p.dataset.gno + ' ' + p.dataset.name;
       b.appendChild(box);
       b.appendChild(label);
       b.addEventListener('click', function () { go(+b.dataset.page); });
       list.appendChild(b);
+    });
+  }
+  function thumbs() {
+    pages.forEach(function (p) {
+      var b = side.querySelector('.ep-thumb[data-page="' + p.dataset.page + '"]');
+      if (!b) return;
+      var box = b.querySelector('.ep-thumb-box'), d = dims(p);
+      var copy = p.cloneNode(true);
+      copy.removeAttribute('data-page');
+      copy.style.transform = 'scale(' + Math.min(86 / d.w, 130 / d.h) + ')';
+      $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
+      $$('img', copy).forEach(function (i) { i.loading = 'lazy'; });
+      box.textContent = '';
+      box.appendChild(copy);
+      box.classList.remove('ep-thumb-wait');
     });
   }
   $$('[data-fold]').forEach(function (b) {
@@ -885,7 +926,10 @@
       var show = shown.indexOf(+p.dataset.page) >= 0, d = dims(p);
       // Among all pages a tabloid supplement shows at its own smaller size.
       var k = scale;
-      p.parentNode.style.display = show ? 'block' : 'none';
+      // (While the pages are set, all are laid out, those not shown out of
+      // sight.)
+      p.parentNode.style.display = show || setting ? 'block' : 'none';
+      p.parentNode.classList.toggle('ep-cur', show);
       p.style.transform = 'scale(' + k + ')';
       p.parentNode.style.width = (d.w * k) + 'px';
       p.parentNode.style.height = (d.h * k) + 'px';
@@ -1102,6 +1146,7 @@
 
   // PDF: every page through the browser's print dialog ("Save as PDF").
   on($('[data-print]'), 'click', function () {
+    if (setting) { toast('The pages are still being set: a moment, please.'); return; }
     var imgs = $$('.ep-pages img');
     imgs.forEach(function (i) { i.loading = 'eager'; });
     var wait = imgs.filter(function (i) { return !i.complete; }).map(function (i) {
@@ -1440,6 +1485,7 @@
   on(inddBtn, 'click', function () {
     var btn = inddBtn;
     if (btn.classList.contains('busy')) return;
+    if (setting) { toast('The pages are still being set: a moment, please.'); return; }
     var lay;
     try { lay = pageLayout(pages[state.page - 1]); } catch (e) { toast('This page could not be read'); return; }
     btn.classList.add('busy');
@@ -1584,17 +1630,31 @@
   });
 
   window.addEventListener('resize', draw);
-  // The text is set once the paper's faces have loaded; then the page list.
+  // The text is set once the paper's faces have loaded, the page in view
+  // first, in slices (the page answers clicks the while, and says how far
+  // it is); then the pages' pictures in the page list.
   var fontsIn = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
   Promise.race([fontsIn, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
     var t0 = Date.now();
-    setPages();
-    EP.setMs = Date.now() - t0;
-    draw();
-    thumbs();
-    showThumb(side.querySelector('.ep-thumb.on'));
-    body.classList.add('ep-set');
+    body.classList.add('ep-setting');
+    setNote = document.createElement('div');
+    setNote.className = 'ep-setnote';
+    setNote.setAttribute('role', 'status');
+    setNote.textContent = 'Setting the pages…';
+    stage.appendChild(setNote);
+    setPages(function () {
+      EP.setMs = Date.now() - t0;
+      setting = false;
+      body.classList.remove('ep-setting');
+      setNote.remove();
+      setNote = null;
+      draw();
+      thumbs();
+      showThumb(side.querySelector('.ep-thumb.on'));
+      body.classList.add('ep-set');
+    });
   });
+  thumbList();
   // A shared story link opens on its page with that story.
   var start = EP.aid && tpl(EP.aid);
   if (start) go(+start.dataset.page, EP.aid, true);
