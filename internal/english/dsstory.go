@@ -33,6 +33,8 @@ type DSStory struct {
 	Updated      string    `gorm:"size:60"` // the site's "Updated" line, as it reads
 	FetchedAt    time.Time
 	CreatedAt    time.Time
+
+	score float64 // how much it counts on the day's edition (dsedition.go)
 }
 
 func (DSStory) TableName() string { return "ds_stories" }
@@ -98,7 +100,7 @@ func deskOf(path, byline, title, lede string) (desk string, sure bool) {
 		return deskWeekend, true
 	case top == "slow-reads":
 		return deskSlowReads, true
-	case top == "law-our-rights", top == "law":
+	case top == "law-our-rights", top == "law", p == "ds/law-our-rights":
 		return deskLaw, true
 	case top == "health":
 		return deskHealth, true
@@ -153,16 +155,31 @@ func exactPlace(w string) bool {
 	return false
 }
 
-// reDesk sets again, by the rules above, the desk of every story whose desk
-// was guessed, so stories read before a rule changed follow it too.
+// reDesk sets again, by the rules above, the desk of every story, so stories
+// read before a rule changed follow it too.
 func reDesk(db *gorm.DB) {
 	var list []DSStory
-	db.Select("id", "path", "byline", "title", "lede", "desk").Where("desk_sure = ?", false).Find(&list)
+	db.Select("id", "path", "byline", "title", "lede", "desk", "desk_sure").Find(&list)
 	for _, s := range list {
-		if d, sure := deskOf(s.Path, s.Byline, s.Title, s.Lede); d != s.Desk {
+		if d, sure := deskOf(s.Path, s.Byline, s.Title, s.Lede); d != s.Desk || sure != s.DeskSure {
 			db.Model(&DSStory{}).Where("id = ?", s.ID).Updates(map[string]any{"desk": d, "desk_sure": sure})
 		}
 	}
+}
+
+// dsDeskPages are the site's pages that list a desk's latest stories, for
+// the desks whose stories come once or twice a week: when the sitemap's two
+// days hold too few of them, the page prints the latest from these.
+var dsDeskPages = map[string][]string{
+	deskHealth:    {"/health"},
+	deskLaw:       {"/law-our-rights"},
+	deskBooks:     {"/books-literature"},
+	deskWeekend:   {"/weekend-read"},
+	deskYouth:     {"/rising-stars", "/campus", "/youth", "/shout"},
+	deskLifestyle: {"/life-living"},
+	deskSlowReads: {"/slow-reads"},
+	deskDS:        {"/ds/my-dhaka", "/ds/roundtables", "/ds/business-plus"},
+	deskTech:      {"/news/technology", "/tech-startup"},
 }
 
 // bylinePlace is the place a byline gives: "Our Correspondent, Gazipur" →

@@ -273,6 +273,19 @@ type drawnBox struct {
 	FromPage   int      // a jump: from page
 	Alt        *Article // a jump box's own story, set there when the rest it keeps room for fits where it began
 	to         []int
+	// A continuation page's box (the Daily Star edition): the stories begun
+	// earlier whose rest it may hold, in the order of their pages, and the
+	// group whose pages it continues.
+	Flow      []flowItem
+	FlowGroup string
+}
+
+// flowItem is a story begun on an earlier page whose rest a continuation
+// page may hold: the key of its box, its headline and page.
+type flowItem struct {
+	Key      string
+	Title    string
+	FromPage int
 }
 
 // pageCols is how many columns of text a box is set in: the paper sets a

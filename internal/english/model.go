@@ -30,6 +30,15 @@ type Article struct {
 	RewrittenAt *time.Time // when the AI wrote it, for the day's cap
 	PublishedAt time.Time  `gorm:"index"`
 	CreatedAt   time.Time
+
+	// A Daily Star story's own credits, as its site has them (DSStory.article;
+	// never stored here): the byline, the kicker, the photo's caption, and the
+	// date of a story older than the edition's day.
+	Byline       string `gorm:"-" json:"-"`
+	Kicker       string `gorm:"-" json:"-"`
+	PhotoCaption string `gorm:"-" json:"-"`
+	Dated        string `gorm:"-" json:"-"`
+	FromDS       bool   `gorm:"-" json:"-"` // one of the Daily Star edition's stories
 }
 
 func (Article) TableName() string { return "en_articles" }
@@ -102,4 +111,12 @@ type EditionPage struct {
 	Group   string   `json:"group,omitempty"`  // a supplement (Business, Lifestyle); "" is the Dhaka Edition
 	Layout  string   `json:"layout,omitempty"` // the Star's page it is set like (layoutKey)
 	Stories []string `json:"stories"`          // article ids, the lead first
+	// The Daily Star edition's (dsedition.go): the title its folio prints
+	// when it is set like a page of another title, the desk whose stories it
+	// prints, a continuation page (the rest of stories begun earlier), a
+	// page of a desk's older stories (nothing new that day).
+	Title string `json:"title,omitempty"`
+	Desk  string `json:"desk,omitempty"`
+	Cont  bool   `json:"cont,omitempty"`
+	Older bool   `json:"older,omitempty"`
 }

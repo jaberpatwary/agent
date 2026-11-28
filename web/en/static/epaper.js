@@ -363,14 +363,28 @@
     });
     box._fill = { rest: r.rest.length, room: room, used: used };
     if (see) {
+      // Shown only while the story goes on (the box is set again as spares
+      // and larger type are tried; the rest kept is the last setting's).
       if (r.rest.length && r.last) {
         var g = segs[segs.length - 1];
+        see.hidden = false;
         see.style.cssText = 'left:' + g.x + 'px;top:' + (g.y + g.h) + 'px;width:' + g.w + 'px';
         jumps[box.dataset.jump] = r.rest;
       } else {
-        see.remove();
+        see.hidden = true;
+        delete jumps[box.dataset.jump];
       }
     } else if (r.rest.length) {
+      // The Daily Star edition cuts no story short: with no continuation
+      // page to go on in, its type is set a little smaller until it fits.
+      var ts0 = +(box.dataset.ts || 1);
+      if (EP.ds && !box.dataset.grow && ts0 > 0.76) {
+        box.dataset.ts = (ts0 - 0.05).toFixed(2);
+        box.style.setProperty('--ts', box.dataset.ts);
+        relay(box);
+        return;
+      }
+      if (EP.ds && !box.dataset.grow) (window.EPerrors = window.EPerrors || []).push('cut short: ' + (box.dataset.story || ''));
       endOnSentence(r.last);
     }
   }
@@ -432,7 +446,12 @@
   function fillBox(box, anyPage) {
     var story = box.classList.contains('np-k-story'), jump = box.classList.contains('np-k-jump');
     if (!(story || jump || box.classList.contains('np-k-brief')) || !fits(box) || emptyShare(box) < 0.04) return;
-    if (anyPage && box.dataset.ts) { // set again from plain type
+    if (EP.ds && box.classList.contains('np-k-brief')) return; // IN BRIEF prints its own stories, whole
+    box.dataset.grow = '1';
+    try { fillBoxNow(box, anyPage, story, jump); } finally { delete box.dataset.grow; }
+  }
+  function fillBoxNow(box, anyPage, story, jump) {
+    if (anyPage && box.dataset.ts && !(EP.ds && +box.dataset.ts < 1)) { // set again from plain type (not a story set smaller to fit)
       delete box.dataset.ts;
       box.style.removeProperty('--ts');
       relay(box);
@@ -482,7 +501,9 @@
         t.dataset.used = '1';
         box._stack = (box._stack || []).concat([t]);
         relay(box);
-        if (!fits(box) && !showsText(box, t)) {
+        // (The Daily Star edition sets a story under another only whole: one
+        // that does not fit goes on the continuation pages instead.)
+        if (!fits(box) && (EP.ds || !showsText(box, t))) {
           box._stack.pop();
           delete t.dataset.used;
           relay(box);
@@ -548,7 +569,7 @@
       // A smaller box set over a bigger one shows above it.
       $$('.np-box', p).forEach(function (b) { b.style.zIndex = Math.max(1, 2000 - Math.round(b.offsetWidth * b.offsetHeight / 500)); });
       rules(p);
-      $$('.np-box:not(.np-k-jump)', p).forEach(safeLay);
+      $$('.np-box:not(.np-k-jump):not(.np-k-flow)', p).forEach(safeLay);
     });
     pages.forEach(function (p) { $$('.np-box.np-k-jump', p).forEach(safeLay); });
     $$('.np-box.np-k-jump').forEach(function (b) {
@@ -563,6 +584,80 @@
         if (fits(b) && emptyShare(b) >= 0.12) {
           try { fillBox(b, anyPage); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
         }
+      });
+    });
+    if (EP.ds) {
+      try { layFlows(); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
+    }
+  }
+
+  // The continuation pages (the Daily Star edition): the rest of every story
+  // a box could not hold, in the order of their pages, each under its
+  // headline and "FROM PAGE 3", then the whole stories no page took, poured
+  // through the group's continuation boxes; the type is set smaller should
+  // they not hold it all. Each story's "SEE PAGE" names where it goes on.
+  function layFlows() {
+    var chains = {}, order = [];
+    $$('.np-box.np-k-flow').forEach(function (b) {
+      var g = b.dataset.flowGroup;
+      if (!chains[g]) { chains[g] = []; order.push(g); }
+      chains[g].push(b);
+    });
+    order.forEach(function (g) { pourChain(chains[g]); });
+  }
+  function flowItems(boxes) {
+    var items = [];
+    $$('template.np-flowitem', boxes[0]).forEach(function (t) {
+      var rest = jumps[t.dataset.key];
+      if (!rest || !rest.length) return;
+      var src = $('.np-box[data-jump="' + t.dataset.key + '"]');
+      var h = document.createElement('div');
+      h.className = 'np-stackhead np-flowhead';
+      h.dataset.key = t.dataset.key;
+      if (src && src.dataset.story) h.dataset.story = src.dataset.story;
+      var h4 = document.createElement('h4');
+      h4.textContent = t.dataset.title;
+      var from = document.createElement('p');
+      from.className = 'np-from';
+      from.textContent = 'FROM PAGE ' + t.dataset.from;
+      h.appendChild(h4);
+      h.appendChild(from);
+      items.push(h);
+      rest.forEach(function (n) { var c = n.cloneNode(true); c.classList.remove('np-first'); items.push(c); });
+    });
+    // Whole stories no page took.
+    var group = boxes[0].closest('.np-page').dataset.group || '';
+    pages.filter(function (p) { return (p.dataset.group || '') === group; }).forEach(function (p) {
+      $$('template.np-spare', p).forEach(function (t) {
+        if (t.dataset.used) return;
+        var head = t.content.querySelector('.np-stackhead');
+        if (head) items.push(head.cloneNode(true));
+        textItems(t.content.querySelector('.np-src')).forEach(function (n) { items.push(n); });
+      });
+    });
+    return items;
+  }
+  function pourChain(boxes) {
+    for (var ts = 1; ts > 0.74; ts -= 0.05) {
+      var list = flowItems(boxes);
+      boxes.forEach(function (b) {
+        $$(':scope > .np-col', b).forEach(function (c) { c.remove(); });
+        b.dataset.ts = ts.toFixed(2);
+        b.style.setProperty('--ts', b.dataset.ts);
+        if (!list.length) return;
+        var segs = segments(b.offsetWidth, b.offsetHeight, +b.dataset.cols || 6, [], LH * ts);
+        list = pour(b, list, segs).rest;
+      });
+      if (!list.length) break;
+      if (ts < 0.8) (window.EPerrors = window.EPerrors || []).push('the continuation pages hold not all: ' + list.length + ' paragraphs left');
+    }
+    boxes.forEach(function (b) {
+      var gno = b.closest('.np-page').dataset.gno;
+      $$('.np-flowhead', b).forEach(function (h) {
+        var see = $('.np-box[data-jump="' + h.dataset.key + '"] .np-see');
+        if (!see) return;
+        var x = b.offsetLeft + h.parentNode.offsetLeft;
+        see.textContent = 'SEE PAGE ' + gno + ' COL ' + Math.min(6, Math.max(1, Math.round((x - 35) / 158.6) + 1));
       });
     });
   }
@@ -982,7 +1077,7 @@
   }
   var TEXT = '.np-topline, .np-rtk, .np-edition, .np-dateline > span, .np-teaser b, .np-teaser span, .np-biz-name, .np-biz-date, .np-biz-no, ' +
     '.np-bt-head, .np-bt-img b, .np-sport-date, .np-sport-name, .np-tab-no, .np-tab-name, .np-tab-date, .np-folio-name, .np-folio-date, ' +
-    '.np-folio-no, .np-edmast span, .np-brief-head span, .np-kicker, .np-head h3, .np-deck, .np-byline, .np-from, .np-see, ' +
+    '.np-folio-no, .np-edmast span, .np-brief-head span, .np-kicker, .np-head h3, .np-deck, .np-byline, .np-dated, .np-nonews, .np-from, .np-see, ' +
     '.np-pic figcaption, .np-caption, .np-credit, .np-quote, .np-imprint > span';
   function pageLayout(pg) {
     var dm = dims(pg), pr = pg.getBoundingClientRect(), k = dm.w / pr.width;

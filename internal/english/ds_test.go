@@ -26,6 +26,8 @@ func TestDeskOf(t *testing.T) {
 		{"weekend-read/news", "Pinaki Roy", "Against the tide, for the children of Tindu", "", deskWeekend},
 		{"slow-reads/big-picture", "Karar Zunaid Ahsan", "The dangers of a fragmented health system", "", deskSlowReads},
 		{"ds/my-dhaka", "Jawwad Sami Neogi", "The making of an archive", "", deskDS},
+		{"ds/law-our-rights", "", "Rights of the accused", "", deskLaw},
+		{"health/news", "", "Beyond TB: the hidden danger of a lingering cough", "", deskHealth},
 		{"news/technology", "Tech & Startup Desk", "WhatsApp users can now schedule messages", "", deskTech},
 		{"star-multimedia/news", "", "How much further could gold prices drop?", "", deskVideo},
 		{"chattogram/news", "Staff Correspondent, Ctg", "20 brokers fined Tk 2.59 lakh at CMCH", "", deskDistrict},
@@ -50,7 +52,7 @@ func TestDeskOf(t *testing.T) {
 
 // A story page of the site, as it is built (Nov 2026): the reader takes the
 // story whole and nothing of the page around it.
-const dsPage = `<html><head><meta name="description" content="The lede."></head><body>
+const dsPageHTML = `<html><head><meta name="description" content="The lede."></head><body>
 <div class="block-most-viewed"><span class="color-red"></span><a href="/x">Another story</a></div>
 <div class="title"><span class="color-red">Month of victory</span> <h1 class="mb-[20px]">BNP, Jamaat, NCP line up rallies</h1></div>
 <div class="block block-rsi-blocks block-article-meta-block"><span class="normal-case"> Published : 27 November 2026 </span>
@@ -99,7 +101,7 @@ func TestHomeOrder(t *testing.T) {
 }
 
 func TestParseDSPage(t *testing.T) {
-	s, err := parseDSPage(dsPage, "https://www.thedailystar.net/news/politics/news/bnp-jamaat-ncp-line-rallies-4334000")
+	s, err := parseDSPage(dsPageHTML, "https://www.thedailystar.net/news/politics/news/bnp-jamaat-ncp-line-rallies-4334000")
 	if err != nil {
 		t.Fatal(err)
 	}

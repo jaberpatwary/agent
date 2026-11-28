@@ -10,8 +10,10 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -35,15 +37,17 @@ type dsFetcher struct {
 	client *http.Client
 	site   string
 	pause  time.Duration
+	filled map[string]time.Time // when each desk's section pages were last read (backfill)
+	mu     sync.Mutex           // one reading of the site at a time
 }
 
 func newDSFetcher(db *gorm.DB) *dsFetcher {
-	return &dsFetcher{db: db, client: &http.Client{Timeout: 40 * time.Second}, site: dsSite, pause: 1500 * time.Millisecond}
+	return &dsFetcher{db: db, client: &http.Client{Timeout: 40 * time.Second}, site: dsSite, pause: 1500 * time.Millisecond, filled: map[string]time.Time{}}
 }
 
 // startDSFetcher reads the site now and every 20 minutes after: its home
 // page's order (dsrank.go), then the new stories.
-func startDSFetcher(db *gorm.DB) {
+func startDSFetcher(db *gorm.DB) *dsFetcher {
 	f := newDSFetcher(db)
 	go func() {
 		time.Sleep(20 * time.Second)
@@ -53,16 +57,29 @@ func startDSFetcher(db *gorm.DB) {
 			if _, err := f.sampleHome(ctx); err != nil {
 				log.Printf("[ds] home page: %v", err)
 			}
-			if n, err := f.run(ctx); err != nil {
-				log.Printf("[ds] The Daily Star: %v (%d new stories read)", err, n)
+			f.readNew(ctx)
+			if n, err := f.backfill(ctx, 6); err != nil {
+				log.Printf("[ds] desks' latest stories: %v (%d read)", err, n)
 			} else if n > 0 {
-				log.Printf("[ds] The Daily Star: %d new stories read", n)
+				log.Printf("[ds] desks' latest stories: %d read from their section pages", n)
 			}
 			cancel()
 			time.Sleep(20 * time.Minute)
 		}
 	}()
 	log.Printf("[ds] The Daily Star's stories are read from %s every 20 minutes", dsSitemap)
+	return f
+}
+
+// readNew reads the stories the sitemap lists that are not kept yet.
+func (f *dsFetcher) readNew(ctx context.Context) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if n, err := f.run(ctx); err != nil {
+		log.Printf("[ds] The Daily Star: %v (%d new stories read)", err, n)
+	} else if n > 0 {
+		log.Printf("[ds] The Daily Star: %d new stories read", n)
+	}
 }
 
 // dsEntry is one story the sitemap lists.
@@ -121,6 +138,12 @@ func (f *dsFetcher) run(ctx context.Context) (int, error) {
 // edition prints them as the site has them last (a story is often added to
 // during the day).
 func (f *dsFetcher) refresh(ctx context.Context, since time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.refreshLocked(ctx, since)
+}
+
+func (f *dsFetcher) refreshLocked(ctx context.Context, since time.Time) (int, error) {
 	var list []DSStory
 	f.db.Where("published_at >= ? AND desk <> ?", since, deskVideo).Order("published_at").Find(&list)
 	n := 0
@@ -143,6 +166,85 @@ func (f *dsFetcher) refresh(ctx context.Context, since time.Time) (int, error) {
 	}
 	return n, nil
 }
+
+// backfill reads, for each desk with fewer than want stories of the last
+// week, its section pages and the latest stories listed there that are not
+// kept yet; each desk at most once in six hours.
+func (f *dsFetcher) backfill(ctx context.Context, want int) (int, error) {
+	n := 0
+	desks := make([]string, 0, len(dsDeskPages))
+	for d := range dsDeskPages {
+		desks = append(desks, d)
+	}
+	sort.Strings(desks)
+	for _, desk := range desks {
+		if time.Since(f.filled[desk]) < 6*time.Hour {
+			continue
+		}
+		var have int64
+		f.db.Model(&DSStory{}).Where("desk = ? AND chars > 0 AND published_at > ?", desk, time.Now().AddDate(0, 0, -7)).Count(&have)
+		if int(have) >= want {
+			continue
+		}
+		f.filled[desk] = time.Now()
+		var links []string
+		seen := map[string]bool{}
+		for _, page := range dsDeskPages[desk] {
+			body, err := f.get(ctx, f.site+page)
+			if err != nil {
+				log.Printf("[ds] %s: %v", page, err)
+				continue
+			}
+			for _, m := range sectionLink.FindAllStringSubmatch(string(body), -1) {
+				u := f.site + m[1]
+				if d, _ := deskOf(sectionPath(u), "", "", ""); d == desk && !seen[u] {
+					seen[u] = true
+					links = append(links, u)
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return n, ctx.Err()
+			case <-time.After(f.pause):
+			}
+		}
+		var known []string
+		if len(links) > 0 {
+			f.db.Model(&DSStory{}).Where("url IN ?", links).Pluck("url", &known)
+		}
+		got := map[string]bool{}
+		for _, u := range known {
+			got[u] = true
+		}
+		took := 0
+		for _, u := range links {
+			if took >= want-int(have) {
+				break
+			}
+			if got[u] {
+				continue
+			}
+			s, err := f.story(ctx, dsEntry{URL: u})
+			if err == nil {
+				err = f.db.Create(&s).Error
+			}
+			if err != nil {
+				log.Printf("[ds] %s: %v", u, err)
+			} else {
+				n++
+				took++
+			}
+			select {
+			case <-ctx.Done():
+				return n, ctx.Err()
+			case <-time.After(f.pause):
+			}
+		}
+	}
+	return n, nil
+}
+
+var sectionLink = regexp.MustCompile(`href="(/[a-z0-9-]+/[a-z0-9/-]*-\d{6,})"`)
 
 // sitemap lists the stories of the site's Google News sitemap.
 func (f *dsFetcher) sitemap(ctx context.Context) ([]dsEntry, error) {
@@ -209,7 +311,9 @@ func (f *dsFetcher) story(ctx context.Context, e dsEntry) (DSStory, error) {
 	if err != nil {
 		return DSStory{}, err
 	}
-	s.PublishedAt = e.Published
+	if !e.Published.IsZero() {
+		s.PublishedAt = e.Published // the sitemap's exact time; else the page's day
+	}
 	s.FetchedAt = time.Now()
 	return s, nil
 }
@@ -233,9 +337,17 @@ func parseDSPage(page, pageURL string) (DSStory, error) {
 	}
 	meta := doc.Find(".block-article-meta-block").First()
 	meta.Find("span").Each(func(_ int, sp *goquery.Selection) {
-		if t := oneLine(sp.Text()); strings.HasPrefix(t, "Updated") {
-			if _, v, ok := strings.Cut(t, ":"); ok {
-				s.Updated = strings.TrimSpace(v)
+		t := oneLine(sp.Text())
+		_, v, ok := strings.Cut(t, ":")
+		v = strings.TrimSpace(v)
+		switch {
+		case !ok:
+		case strings.HasPrefix(t, "Updated"):
+			s.Updated = v
+		case strings.HasPrefix(t, "Published"):
+			// The day only ("27 November 2026"): noon that day, Dhaka.
+			if d, err := time.ParseInLocation("2 January 2006", v, dhaka); err == nil {
+				s.PublishedAt = d.Add(12 * time.Hour)
 			}
 		}
 	})

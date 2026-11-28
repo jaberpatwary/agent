@@ -253,7 +253,16 @@ body.ep-sticky .ep-clip-tools { top: 70px; }
 .np-kicker { font: 700 10.4px/1 var(--body); text-transform: uppercase; letter-spacing: .01em; margin-bottom: 3px !important; }
 .np-deck { margin-top: 3px !important; font: 300 calc(var(--hs, 24px) * .5)/1.1 var(--hed); color: #1a1a1a; }
 .np-lead .np-deck { font-size: calc(var(--hs, 24px) * .42); }
-.np-byline { margin-top: 6px !important; font: 700 7.4px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; border-left: 2.5px solid #111; padding: 1px 0 0 4px; }
+.np-byline { margin-top: 6px !important; font: 700 7.4px/1 var(--body); letter-spacing: .02em; border-left: 2.5px solid #111; padding: 1px 0 0 4px; }
+/* The Daily Star edition: an older story's date (a desk with nothing new),
+   a desk's page with no story at all, a story's rest on the continuation
+   pages under its headline and "FROM PAGE 3". */
+.np-dated { margin-top: 3px !important; font: 700 6.6px/1 var(--body); letter-spacing: .02em; color: #555; }
+.np-nonews { position: absolute; left: 0; right: 0; top: 45%; text-align: center; font: italic 14px var(--body); color: #777; }
+.np-flowhead .np-from, .np-stackhead .np-byline { margin: 0 0 4px !important; }
+.np-k-flow { cursor: default; }
+.ep-read .ep-kicker { font: 700 calc(var(--px) * .8)/1.2 "Roboto Serif", Georgia, serif; font-stretch: 86%; text-transform: uppercase; letter-spacing: .02em; color: #b00016; margin: 0 0 6px; }
+.ep-read .ep-dated { font: 700 calc(var(--px) * .7)/1.2 var(--ui); color: var(--muted); text-transform: uppercase; margin: -8px 0 14px; }
 .np-from { margin-top: 3px !important; font: 700 6.6px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; }
 .np-col { position: absolute; overflow: hidden; font: 400 calc(9.2px * var(--ts, 1))/calc(9.8px * var(--ts, 1)) var(--body); color: #1a1a1a; text-align: justify; hyphens: auto; -webkit-hyphens: auto; font-kerning: normal; }
 .np-col p { text-indent: 1.05em; }

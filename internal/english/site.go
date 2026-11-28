@@ -31,6 +31,51 @@ var TemplateDir = "web/en/templates"
 type site struct {
 	db  *gorm.DB
 	tpl *template.Template
+	ds  bool // the e-paper is the Daily Star edition (DS_EPAPER, dsedition.go)
+}
+
+// editions is the e-paper's editions table: the Daily Star edition's, or the
+// copy's own.
+func (s *site) editions() *gorm.DB {
+	if s.ds {
+		return s.db.Table(dsEditionsTable)
+	}
+	return s.db.Model(&Edition{})
+}
+
+// storiesOf is the e-paper's stories by id, as the pages draw them.
+func (s *site) storiesOf(ids []string, date string) map[string]Article {
+	byID := map[string]Article{}
+	if len(ids) == 0 {
+		return byID
+	}
+	if s.ds {
+		day, _ := time.ParseInLocation("2006-01-02", date, dhaka)
+		var list []DSStory
+		s.db.Where("id IN ?", ids).Find(&list)
+		for _, st := range list {
+			byID[st.ID.String()] = st.article(day)
+		}
+		return byID
+	}
+	var list []Article
+	s.db.Where("id IN ?", ids).Find(&list)
+	for _, a := range list {
+		if placeholderImage(a.ImageURL) { // an outlet's "no image" picture
+			a.ImageURL = ""
+		}
+		a.Title, a.Summary, a.Content = narrowNBSP.Replace(a.Title), narrowNBSP.Replace(a.Summary), narrowNBSP.Replace(a.Content)
+		byID[a.ID.String()] = a
+	}
+	return byID
+}
+
+// draw draws an edition's pages: the Daily Star edition's by its own plans.
+func (s *site) draw(date string, pages []EditionPage, byID map[string]Article) ([]drawnPage, []pageGroup, int) {
+	if s.ds {
+		return drawPagesWith(date, pages, byID, dsPlanByKey, true)
+	}
+	return drawPages(date, pages, byID)
 }
 
 // Mount adds the English portal (/en) and the e-paper (/epaper) to the
@@ -47,19 +92,27 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 		if err := db.AutoMigrate(&DSStory{}, &DSRank{}); err != nil {
 			return fmt.Errorf("english: migrate ds_stories: %w", err)
 		}
-		startDSFetcher(db)
+		if err := db.Table(dsEditionsTable).AutoMigrate(&Edition{}); err != nil {
+			return fmt.Errorf("english: migrate %s: %w", dsEditionsTable, err)
+		}
 	}
 	loadPrintPlans(db)
 	tpl, err := template.New("").Funcs(funcs()).ParseGlob(TemplateDir + "/*.html")
 	if err != nil {
 		return fmt.Errorf("english: templates: %w", err)
 	}
-	s := &site{db: db, tpl: tpl}
+	s := &site{db: db, tpl: tpl, ds: dsEpaper}
 	s.routes(r)
+	if dsEpaper {
+		startDSEditions(db, startDSFetcher(db))
+	}
 
-	// A local copy can show the hosted site's e-paper (see mirror.go).
+	// A local copy can show the hosted site's e-paper (see mirror.go); the
+	// Daily Star edition replaces both that and the copy's own.
 	mirrorFrom := strings.TrimSpace(os.Getenv("EN_MIRROR"))
-	if mirrorFrom != "" {
+	if dsEpaper {
+		mirrorFrom = ""
+	} else if mirrorFrom != "" {
 		startMirror(db, mirrorFrom)
 	}
 	if strings.EqualFold(os.Getenv("EN_WORKER"), "true") || (cfg.AppEnv == "production" && !strings.EqualFold(os.Getenv("EN_WORKER"), "false")) {
@@ -77,7 +130,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 			rewrites = 150
 		}
 		w := &worker{db: db, rss: rss.NewClient(), images: images, ai: ai.NewGateway(cfg), rewrites: rewrites, failed: map[string]bool{}, tries: map[string]int{}, plans: newPlanFetcher(),
-			mirrored: mirrorFrom != ""}
+			mirrored: mirrorFrom != "" || dsEpaper}
 		go w.loop(context.Background())
 		log.Printf("[en] English feeds are read every 20 minutes (%d rewrites a day)", rewrites)
 	}
@@ -263,7 +316,7 @@ func epaperURL(date string, page, view int) string {
 }
 
 func (s *site) epaperHome(c *gin.Context) {
-	ed, _, err := editionFor(s.db, "")
+	ed, _, err := editionFor(s.editions(), "")
 	if err != nil {
 		s.render(c, http.StatusOK, "en_epaper.html", map[string]any{"NoEdition": true, "View": 1, "Page": 1})
 		return
@@ -276,7 +329,7 @@ func (s *site) epaper(c *gin.Context) {
 	if t, err := time.Parse("02/01/2006", c.Query("edate")); err == nil {
 		date = t.Format("2006-01-02")
 	}
-	ed, pages, err := editionFor(s.db, date)
+	ed, pages, err := editionFor(s.editions(), date)
 	if err != nil {
 		s.render(c, http.StatusOK, "en_epaper.html", map[string]any{"NoEdition": true, "View": 1, "Page": 1})
 		return
@@ -298,26 +351,17 @@ func (s *site) epaper(c *gin.Context) {
 	for _, p := range pages {
 		ids = append(ids, p.Stories...)
 	}
-	var list []Article
-	s.db.Where("id IN ?", ids).Find(&list)
-	byID := map[string]Article{}
-	for _, a := range list {
-		if placeholderImage(a.ImageURL) { // an outlet's "no image" picture
-			a.ImageURL = ""
-		}
-		a.Title, a.Summary, a.Content = narrowNBSP.Replace(a.Title), narrowNBSP.Replace(a.Summary), narrowNBSP.Replace(a.Content)
-		byID[a.ID.String()] = a
-	}
-	drawn, groups, main := drawPages(ed.Date, pages, byID)
+	byID := s.storiesOf(ids, ed.Date)
+	drawn, groups, main := s.draw(ed.Date, pages, byID)
 	var dates []string
-	s.db.Model(&Edition{}).Order("date desc").Limit(366).Pluck("date", &dates)
+	s.editions().Order("date desc").Limit(366).Pluck("date", &dates)
 	day, _ := time.ParseInLocation("2006-01-02", ed.Date, dhaka)
 	s.render(c, http.StatusOK, "en_epaper.html", map[string]any{
 		"Date": ed.Date, "Day": day, "Pages": drawn, "Groups": groups, "Page": pg, "View": view, "Dates": dates,
 		"PrevDate": neighbour(dates, ed.Date, 1), "NextDate": neighbour(dates, ed.Date, -1),
 		"MinDate": last(dates), "MaxDate": first(dates), "AID": c.Query("aid"),
 		"Ticker": s.tickerOf(), "BanglaDate": banglaDate(day), "PageCount": main,
-		"InDesign": onThisComputer(c.Request),
+		"InDesign": onThisComputer(c.Request), "DS": s.ds,
 	})
 }
 
@@ -354,12 +398,19 @@ func onThisComputer(r *http.Request) bool {
 // another page tied to the box they go on in ("SEE PAGE 2 COL 4" and "FROM
 // PAGE 1"), and the pages grouped by supplement.
 func drawPages(date string, pages []EditionPage, byID map[string]Article) ([]drawnPage, []pageGroup, int) {
+	return drawPagesWith(date, pages, byID, printPageByKey, false)
+}
+
+// drawPagesWith draws pages by the plans planOf finds; for the Daily Star
+// edition (ds) every story's rest goes on in its group's continuation pages
+// instead of the Star's own jumps.
+func drawPagesWith(date string, pages []EditionPage, byID map[string]Article, planOf func(string) (printPage, bool), ds bool) ([]drawnPage, []pageGroup, int) {
 	var drawn []drawnPage
 	var groups []pageGroup
 	main := 0
 	nth := map[string]int{}
 	for _, p := range pages {
-		d := drawnPage{No: p.No, Name: pageName(p.Name), Group: p.Group, Key: p.Layout}
+		d := drawnPage{No: p.No, Name: pageName(p.Name), Group: p.Group, Key: p.Layout, Desk: p.Desk, Cont: p.Cont, Older: p.Older}
 		if d.Key == "" {
 			n := p.Group + "/" + d.Name
 			d.Key = keyForOld(date, p.Group, d.Name, nth[n])
@@ -373,11 +424,14 @@ func drawPages(date string, pages []EditionPage, byID map[string]Article) ([]dra
 		// Whole stories take the big places on the page; a story still
 		// waiting for its full text goes among the briefs at the foot.
 		sort.SliceStable(d.Stories, func(i, j int) bool { return printWeight(d.Stories[i]) > printWeight(d.Stories[j]) })
-		lp, ok := printPageByKey(d.Key)
+		lp, ok := planOf(d.Key)
 		if !ok {
 			lp, d.Key = fallbackPage(len(d.Stories))
 		}
 		d.Title, d.W, d.H, d.Top = lp.Title, lp.W, lp.H, lp.Top
+		if p.Title != "" {
+			d.Title = p.Title
+		}
 		d.Boxes, d.Spares = fillBoxes(lp, d.Stories)
 		drawn = append(drawn, d)
 	}
@@ -388,6 +442,9 @@ func drawPages(date string, pages []EditionPage, byID map[string]Article) ([]dra
 		at[d.Key] = i
 	}
 	for i := range drawn {
+		if ds {
+			break // the Daily Star edition's stories go on in its continuation pages
+		}
 		for bi := range drawn[i].Boxes {
 			b := &drawn[i].Boxes[bi]
 			if len(b.to) != 2 || !b.Has || b.Kind != "story" || b.Story.Brief() {
@@ -479,7 +536,67 @@ func drawPages(date string, pages []EditionPage, byID map[string]Article) ([]dra
 			}
 		}
 	}
+	if ds {
+		dsContinue(drawn)
+	}
 	return drawn, groups, main
+}
+
+// dsContinue ties every story box of a group's pages (and its IN BRIEF
+// column) to the group's continuation pages: what the box cannot hold goes
+// on there, after "SEE PAGE"; each continuation page's box lists the boxes
+// whose rest it may hold, in page order. (epaper.js pours the rests and sets
+// the page and column each goes on in.)
+func dsContinue(drawn []drawnPage) {
+	byGroup := map[string][]int{}
+	var order []string
+	for i, d := range drawn {
+		if _, ok := byGroup[d.Group]; !ok {
+			order = append(order, d.Group)
+		}
+		byGroup[d.Group] = append(byGroup[d.Group], i)
+	}
+	for _, g := range order {
+		var conts []int
+		for _, i := range byGroup[g] {
+			if drawn[i].Cont {
+				conts = append(conts, i)
+			}
+		}
+		if len(conts) == 0 {
+			continue
+		}
+		var items []flowItem
+		for _, i := range byGroup[g] {
+			if drawn[i].Cont {
+				continue
+			}
+			for bi := range drawn[i].Boxes {
+				b := &drawn[i].Boxes[bi]
+				if !b.Has || (b.Kind != "story" && b.Kind != "brief") {
+					continue
+				}
+				b.JumpKey = fmt.Sprintf("c%d-%d", drawn[i].No, bi)
+				b.JumpPage, b.JumpCol = drawn[conts[0]].GNo, 1
+				title := b.Story.Title
+				if b.Kind == "brief" {
+					title = "In brief"
+				}
+				items = append(items, flowItem{Key: b.JumpKey, Title: title, FromPage: drawn[i].GNo})
+			}
+		}
+		flowGroup := g
+		if flowGroup == "" {
+			flowGroup = "Dhaka"
+		}
+		for _, i := range conts {
+			for bi := range drawn[i].Boxes {
+				if b := &drawn[i].Boxes[bi]; b.Kind == "flow" {
+					b.Has, b.Flow, b.FlowGroup = true, items, flowGroup
+				}
+			}
+		}
+	}
 }
 
 // fallbackPage is a plan for a page none fits: a news page of the Star's
@@ -519,6 +636,11 @@ type drawnPage struct {
 	W, H, Top int
 	Boxes     []drawnBox
 	Spares    []Article // stories no box took, set under a story too short for its box
+	// The Daily Star edition's: the desk it prints, a continuation page, a
+	// page of the desk's older stories.
+	Desk  string
+	Cont  bool
+	Older bool
 }
 
 // pageGroup is the Dhaka Edition or a supplement, with its pages.
@@ -550,10 +672,10 @@ func (s *site) epaperRead(c *gin.Context) {
 // epaperPopular lists a day's most opened e-paper stories (then the order
 // they were printed in, while few have been read).
 func (s *site) epaperPopular(c *gin.Context) {
-	if popularFromMirror(c) { // a copy shows the hosted site's list
+	if !s.ds && popularFromMirror(c) { // a copy shows the hosted site's list
 		return
 	}
-	ed, pages, err := editionFor(s.db, c.Query("date"))
+	ed, pages, err := editionFor(s.editions(), c.Query("date"))
 	if err != nil {
 		c.JSON(http.StatusOK, []any{})
 		return
@@ -581,12 +703,7 @@ func (s *site) epaperPopular(c *gin.Context) {
 	if len(order) > 10 {
 		order = order[:10]
 	}
-	var list []Article
-	s.db.Where("id IN ?", order).Find(&list)
-	byID := map[string]Article{}
-	for _, a := range list {
-		byID[a.ID.String()] = a
-	}
+	byID := s.storiesOf(order, ed.Date)
 	type item struct {
 		ID, Title, Image, Page string
 		No, Reads              int
