@@ -94,6 +94,13 @@ subscription; `EPAPER_PAYWALL=false` in `.env` opens it to all.
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | "Login with Facebook" (address back: `.../epaper/auth/facebook/callback`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | the email that sends a forgotten password's link; without it the link is written in the app's log (`docker compose logs app`) |
 
+An account can also be made by hand (staff, a reader who paid otherwise),
+with a username or an email and days of access:
+
+```
+go run ./cmd/_epaperuser -login jaber -password <password> -days 3650
+```
+
 Passwords are kept as bcrypt hashes; "Remember Me" keeps a reader signed in
 for 30 days, else for the day. Every form carries a token against forged
 requests; after eight wrong passwords an email waits 15 minutes.
