@@ -7,7 +7,7 @@
   <title>Daily Star ePaper, English News Paper, Today Newspaper, Online News Epaper</title>
   <meta name="description" content="Daily Star ePaper: English Newspaper provide all latest news from Bangladesh. Current headlines, breaking news on business, sports, world and entertainment with exclusive Opinions and Editorials.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Roboto+Serif:opsz,wdth,wght@8..144,75..100,400..700&display=swap">
-  <link rel="stylesheet" href="/en/static/epaper.css?v=33">
+  <link rel="stylesheet" href="/en/static/epaper.css?v=38">
 </head>
 <body class="ep{{ if eq .View 2 }} ep-clipview{{ end }}">
 
@@ -142,7 +142,7 @@
   <button type="button" class="ep-totop" data-totop title="Click to return on the top page " aria-label="Back to top" hidden><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
 
   {{/* The stories in full, for the story beside the page and the full view. */}}
-  {{ range .Pages }}{{ $pg := . }}{{ range .Stories }}
+  {{ range .Pages }}{{ $pg := . }}{{ range (storiesAndFillers .) }}
   <template id="st-{{ .ID }}" data-page="{{ $pg.No }}" data-img="{{ .ImageURL }}" data-title="{{ .Title }}">
     {{ if .Kicker }}<p class="ep-kicker">{{ .Kicker }}</p>{{ end }}
     <h2{{ if gt (len .Title) 70 }} class="ep-head-s"{{ else if gt (len .Title) 45 }} class="ep-head-m"{{ end }}>{{ .Title }}</h2>
@@ -169,7 +169,7 @@
   </div>
   <div class="ep-toast" data-toast></div>
   <script>window.EP = { page: {{ .Page }}, view: {{ .View }}, pages: {{ len .Pages }}, aid: {{ .AID }}, date: {{ .Date }}, ds: {{ if .DS }}true{{ else }}false{{ end }} };</script>
-  <script src="/en/static/epaper.js?v=33"></script>
+  <script src="/en/static/epaper.js?v=38"></script>
   {{ end }}
   {{ template "ep_cookies" }}
 </body>
@@ -228,7 +228,7 @@
      P = the page, Day = the date, All = every page, BD = the Bangla date. */}}
 {{ define "ep_page" }}
 {{ $p := .P }}{{ $name := upper $p.Name }}{{ $t := $p.Title }}
-<section class="np-page np-t-{{ lower $t }}{{ if eq $p.No 1 }} np-front{{ end }}{{ if $p.Group }} np-supp{{ end }}{{ if lt $p.W 900 }} np-tabloid{{ end }}" data-page="{{ $p.No }}" data-gno="{{ $p.GNo }}" data-group="{{ $p.Group }}" data-name="{{ $name }}" data-w="{{ $p.W }}" data-h="{{ $p.H }}" style="width:{{ $p.W }}px;height:{{ $p.H }}px">
+<section class="np-page np-t-{{ lower $t }}{{ if eq $p.No 1 }} np-front{{ end }}{{ if $p.Group }} np-supp{{ end }}{{ if lt $p.W 900 }} np-tabloid{{ end }}" data-page="{{ $p.No }}" data-gno="{{ $p.GNo }}" data-group="{{ $p.Group }}"{{ if $p.Desk }} data-desk="{{ $p.Desk }}"{{ end }} data-name="{{ $name }}" data-w="{{ $p.W }}" data-h="{{ $p.H }}" style="width:{{ $p.W }}px;height:{{ $p.H }}px">
   {{ if and (eq $p.No 1) (not $p.Group) }}
   <header class="np-mast">
     <p class="np-topline">DHAKA {{ paperDate .Day }}</p>
@@ -274,7 +274,8 @@
   </header>
   {{ end }}
   {{ range $p.Boxes }}{{ if .Has }}{{ template "ep_box" . }}{{ end }}{{ end }}
-  {{ range $p.Spares }}<template class="np-spare" data-story="{{ .ID }}"{{ if .ImageURL }} data-img="{{ .ImageURL }}"{{ end }}><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4>{{ if .Byline }}<p class="np-byline">{{ bylineOf .Byline }}</p>{{ end }}</div><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML .Content }}{{ end }}</div></template>{{ end }}
+  {{ range $p.Spares }}<template class="np-spare" data-story="{{ .ID }}"{{ if .FromDS }} data-desk="{{ .Section }}"{{ end }}{{ if .ImageURL }} data-img="{{ .ImageURL }}"{{ end }}><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4>{{ if .Byline }}<p class="np-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ if .Dated }}<p class="np-dated">{{ .Dated }}</p>{{ end }}</div><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML .Content }}{{ end }}</div></template>{{ end }}
+  {{ range $p.Fillers }}<template class="np-spare" data-filler="1" data-story="{{ .ID }}" data-desk="{{ .Section }}"><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4>{{ if .Byline }}<p class="np-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ if .Dated }}<p class="np-dated">{{ .Dated }}</p>{{ end }}</div><div class="np-src" hidden>{{ safeHTML .Content }}</div></template>{{ end }}
   {{ if and $p.Desk (not $p.Cont) (not $p.Stories) }}<p class="np-nonews">No stories from this desk yet.</p>{{ end }}
   {{ if eq $t "EDITORIAL" }}
   <footer class="np-imprint">
@@ -295,7 +296,7 @@
      columns, "SEE PAGE 2 COL 4" when it goes on), a news photo with its
      caption, the IN BRIEF column, a quote, or a story's rest ("FROM PAGE 1"). */}}
 {{ define "ep_box" }}
-<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}"{{ if eq .Kind "flow" }} data-flow-group="{{ .FlowGroup }}"{{ else }} data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}"{{ end }} data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL }} data-img="{{ .Story.ImageURL }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
+<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}"{{ if eq .Kind "flow" }} data-flow-group="{{ .FlowGroup }}"{{ else }} data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}"{{ end }} data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL }} data-img="{{ .Story.ImageURL }}" data-credit="{{ photoCredit .Story }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
   {{ if eq .Kind "story" }}
   {{ $a := .Story }}{{ if $a.ImageURL }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ $a.ImageURL }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>{{ photoCredit $a }}</figcaption></figure>{{ end }}{{ end }}
   <header class="np-head">
@@ -315,7 +316,7 @@
   <div class="np-flowsrc" hidden>{{ range .Flow }}<template class="np-flowitem" data-key="{{ .Key }}" data-from="{{ .FromPage }}" data-title="{{ .Title }}"></template>{{ end }}</div>
   {{ else if eq .Kind "brief" }}
   <header class="np-brief-head"><span>IN BRIEF</span></header>
-  <div class="np-src" hidden>{{ range .Briefs }}{{ if .FromDS }}<h4>{{ .Title }}</h4>{{ safeHTML .Content }}{{ else }}<div class="np-bitem" data-story="{{ .ID }}"><h4>{{ .Title }}</h4><p>{{ if .Summary }}{{ .Summary }}{{ else }}{{ caption . }}{{ end }}</p></div>{{ end }}{{ end }}</div>
+  <div class="np-src" hidden>{{ range .Briefs }}{{ if .FromDS }}<h4 data-story="{{ .ID }}">{{ .Title }}</h4>{{ safeHTML .Content }}{{ else }}<div class="np-bitem" data-story="{{ .ID }}"><h4>{{ .Title }}</h4><p>{{ if .Summary }}{{ .Summary }}{{ else }}{{ caption . }}{{ end }}</p></div>{{ end }}{{ end }}</div>
   {{ if .JumpPage }}<p class="np-see">SEE PAGE {{ .JumpPage }} COL {{ .JumpCol }}</p>{{ end }}
   {{ else if eq .Kind "quote" }}
   <blockquote class="np-quote">{{ .Quote }}</blockquote>

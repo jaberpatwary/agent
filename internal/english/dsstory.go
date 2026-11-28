@@ -31,6 +31,7 @@ type DSStory struct {
 	PhotoCaption string    `gorm:"size:1000"`
 	PublishedAt  time.Time `gorm:"index"`
 	Updated      string    `gorm:"size:60"` // the site's "Updated" line, as it reads
+	Rules        int       // the version of the reading rules it was read by (dsReadRules)
 	FetchedAt    time.Time
 	CreatedAt    time.Time
 

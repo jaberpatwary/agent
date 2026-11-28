@@ -1,0 +1,70 @@
+# The Daily Star e-paper from the website (local only)
+
+The e-paper at `http://localhost:8081/epaper` can be made from The Daily
+Star's own website instead of the copy's sources. Every story the site
+published the day before is printed whole, on its desk's pages, set like the
+Star's printed pages (the page plans read from epbeta), ready at midnight.
+
+It runs only on this computer. Nothing of it is pushed to Render.
+
+## Turning it on
+
+`docker-compose.yml` sets `DS_EPAPER: "${DS_EPAPER:-true}"`. Rebuild and
+start the app:
+
+```
+docker compose up -d --build app
+```
+
+With `DS_EPAPER=false` the e-paper is the copy's own (or the hosted site's,
+with `EN_MIRROR`), as before.
+
+## What happens when
+
+| When (Dhaka time) | What |
+|---|---|
+| every 20 minutes | the site's Google News sitemap (`googlenews.xml`) is read for new stories; the home page's order is noted (it ranks the stories; the site shows no read counts); a desk with few stories of the last week has its section pages read |
+| 23:30 | the day's stories are read again, as the site has them last |
+| 00:00 | the last new stories are read and the edition is laid out |
+| when epbeta has the day's paper (small hours) | the edition is laid out again on the day's own page plans |
+
+A computer that was off at midnight makes the edition as soon as it is on.
+
+## How an edition is laid out
+
+- **Desks.** Each story goes to the desk whose pages print it (national,
+  city, district, world, editorial, opinion, arts, sport, business, health,
+  slow reads, law, books, Star features, youth, lifestyle, weekend, photo,
+  tech). Every desk has its page every day; a desk with nothing new prints
+  its latest stories, dated.
+- **Pages.** Front, its continuation page, the news pages, city, district,
+  international, editorial, opinion, art & entertainment, the weekly desks,
+  the continuation pages, sport, back; then Business, Rising Star and
+  Lifestyle, each with its continuation pages.
+- **Whole stories.** What a box cannot hold goes on in the continuation
+  pages ("SEE PAGE 23 COL 4" → "FROM PAGE 5"). Nothing is cut.
+- **No gaps.** A box with room takes another story under its own; the last
+  continuation page ends on older stories (dated) or slightly larger type.
+- **No ads.** The site's ads, "Read more" cards and banners are left out.
+
+## Checking an edition
+
+Each layout rule change bumps `dsEditionLayout` (internal/english/dsedition.go),
+so the day's edition is laid out again by itself on the next start.
+
+`go test ./internal/english -run 'DS|DeskOf|HomeOrder'` checks the rules: every
+story of the day once, every desk with a page, continuation pages present.
+
+The e-paper itself can be checked in a browser: `window.EPerrors` stays
+empty when every story is set whole.
+
+## Code
+
+| File | What |
+|---|---|
+| `internal/english/dsstory.go` | the story, its desk |
+| `internal/english/dsfetch.go` | reading the site |
+| `internal/english/dsrank.go` | the home page's order |
+| `internal/english/dsedition.go` | laying out the edition |
+| `internal/english/site.go` | drawing the pages (`dsContinue`, `dsPhotos`) |
+| `web/en/static/epaper.js` | setting the text, the continuation pages |

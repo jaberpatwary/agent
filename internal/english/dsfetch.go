@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PuerkitoBio/goquery"
 	xhtml "golang.org/x/net/html"
@@ -62,6 +63,9 @@ func startDSFetcher(db *gorm.DB) *dsFetcher {
 				log.Printf("[ds] desks' latest stories: %v (%d read)", err, n)
 			} else if n > 0 {
 				log.Printf("[ds] desks' latest stories: %d read from their section pages", n)
+			}
+			if n, err := f.rereadOld(ctx, 150); n > 0 || err != nil {
+				log.Printf("[ds] %d stories read again by the newer rules (%v)", n, err)
 			}
 			cancel()
 			time.Sleep(20 * time.Minute)
@@ -314,8 +318,44 @@ func (f *dsFetcher) story(ctx context.Context, e dsEntry) (DSStory, error) {
 	if !e.Published.IsZero() {
 		s.PublishedAt = e.Published // the sitemap's exact time; else the page's day
 	}
-	s.FetchedAt = time.Now()
+	s.FetchedAt, s.Rules = time.Now(), dsReadRules
 	return s, nil
+}
+
+// dsReadRules is the version of the rules a story's page is read by: a
+// story read by older rules is read again (rereadOld), so its text is what
+// the rules take now (2: no "Read more" card of another story).
+const dsReadRules = 2
+
+// rereadOld reads again, the latest first, up to n stories read by older
+// rules. A page that cannot be read now keeps the text it has. (One story
+// at a time holds the reading: the midnight edition does not wait for all.)
+func (f *dsFetcher) rereadOld(ctx context.Context, n int) (int, error) {
+	var list []DSStory
+	f.db.Where("rules < ? AND desk <> ?", dsReadRules, deskVideo).Order("published_at desc").Limit(n).Find(&list)
+	done := 0
+	for _, old := range list {
+		if ctx.Err() != nil {
+			return done, ctx.Err()
+		}
+		f.mu.Lock()
+		s, err := f.story(ctx, dsEntry{URL: old.URL, Title: old.Title, Published: old.PublishedAt})
+		if err != nil || (s.Chars == 0 && old.Chars > 0) {
+			f.db.Model(&DSStory{}).Where("id = ?", old.ID).Update("rules", dsReadRules)
+		} else {
+			s.ID, s.CreatedAt = old.ID, old.CreatedAt
+			if f.db.Save(&s).Error == nil {
+				done++
+			}
+		}
+		f.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return done, ctx.Err()
+		case <-time.After(f.pause):
+		}
+	}
+	return done, nil
 }
 
 // parseDSPage reads a story page of the site: its kicker and headline, the
@@ -354,7 +394,8 @@ func parseDSPage(page, pageURL string) (DSStory, error) {
 	var names []string
 	seen := map[string]bool{}
 	doc.Find(".block-author-info-block span.font-medium").Each(func(_ int, sp *goquery.Selection) {
-		if n := oneLine(sp.Text()); n != "" && !seen[n] {
+		// (A writer with no photo has the initial of the name set as one.)
+		if n := oneLine(sp.Text()); utf8.RuneCountInString(n) > 2 && !seen[n] {
 			seen[n] = true
 			names = append(names, n)
 		}
@@ -445,8 +486,10 @@ func leftOut(n *xhtml.Node) bool {
 		return true
 	}
 	c := attrOf(n, "class")
+	// (related-card-news: the site's "Read more" card of another story, set
+	// in a story's text; the paper prints no such thing.)
 	return strings.Contains(c, "hide-for-print") || strings.Contains(c, "rsi-dfp") || strings.Contains(c, "google-references-banner") ||
-		strings.Contains(c, "visually-hidden")
+		strings.Contains(c, "visually-hidden") || strings.Contains(c, "related-card-news") || strings.Contains(c, "related-more-link")
 }
 
 // cleanBody writes a story's body as clean HTML — paragraphs, subheads,

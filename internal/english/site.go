@@ -350,6 +350,7 @@ func (s *site) epaper(c *gin.Context) {
 	var ids []string
 	for _, p := range pages {
 		ids = append(ids, p.Stories...)
+		ids = append(ids, p.Fillers...)
 	}
 	byID := s.storiesOf(ids, ed.Date)
 	drawn, groups, main := s.draw(ed.Date, pages, byID)
@@ -419,6 +420,11 @@ func drawPagesWith(date string, pages []EditionPage, byID map[string]Article, pl
 		for _, id := range p.Stories {
 			if a, ok := byID[id]; ok {
 				d.Stories = append(d.Stories, a)
+			}
+		}
+		for _, id := range p.Fillers {
+			if a, ok := byID[id]; ok {
+				d.Fillers = append(d.Fillers, a)
 			}
 		}
 		// Whole stories take the big places on the page; a story still
@@ -501,6 +507,9 @@ func drawPagesWith(date string, pages []EditionPage, byID map[string]Article, pl
 			if b.Has {
 				g = append(g, &geom{X: &b.X, Y: &b.Y, W: &b.W, H: &b.H, Inner: b.Kind == "quote" || b.Kind == "strip"})
 			}
+		}
+		if ds {
+			dsPhotos(d)
 		}
 		if d.W > 0 {
 			stretch(d.W, d.H, d.Top, g)
@@ -599,6 +608,49 @@ func dsContinue(drawn []drawnPage) {
 	}
 }
 
+// dsPhotos keeps the Daily Star edition's news photos from taking a story's
+// text off the page: a photo box shows the photo of a story the page sets in
+// a box with no picture of its own, and the story the box was given is set
+// among the page's spares, whole; with no such story, the box keeps its
+// story's photo and the story's text is set among the spares.
+func dsPhotos(d *drawnPage) {
+	if d.Key == dsPhotosKey { // the photographs of stories other pages print
+		return
+	}
+	shown := map[string]bool{}
+	var unseen []Article
+	for _, b := range d.Boxes {
+		if !b.Has || b.Kind != "story" {
+			continue
+		}
+		if len(b.Pics) > 0 && b.Story.ImageURL != "" {
+			shown[b.Story.ID.String()] = true
+		} else if b.Story.ImageURL != "" {
+			unseen = append(unseen, b.Story)
+		}
+	}
+	for bi := range d.Boxes {
+		b := &d.Boxes[bi]
+		if b.Kind != "photo" || !b.Has {
+			continue
+		}
+		own := b.Story
+		for len(unseen) > 0 && shown[unseen[0].ID.String()] {
+			unseen = unseen[1:]
+		}
+		if len(unseen) > 0 {
+			b.Story, unseen = unseen[0], unseen[1:]
+			shown[b.Story.ID.String()] = true
+			d.Spares = append(d.Spares, own)
+			continue
+		}
+		shown[own.ID.String()] = true
+		text := own
+		text.ImageURL = "" // its photo is in the box
+		d.Spares = append(d.Spares, text)
+	}
+}
+
 // fallbackPage is a plan for a page none fits: a news page of the Star's
 // with room for its stories.
 func fallbackPage(n int) (printPage, string) {
@@ -637,10 +689,12 @@ type drawnPage struct {
 	Boxes     []drawnBox
 	Spares    []Article // stories no box took, set under a story too short for its box
 	// The Daily Star edition's: the desk it prints, a continuation page, a
-	// page of the desk's older stories.
-	Desk  string
-	Cont  bool
-	Older bool
+	// page of the desk's older stories, the older stories the continuation
+	// pages may print should they have room left.
+	Desk    string
+	Cont    bool
+	Older   bool
+	Fillers []Article
 }
 
 // pageGroup is the Dhaka Edition or a supplement, with its pages.
@@ -659,7 +713,11 @@ func (s *site) epaperRead(c *gin.Context) {
 		return
 	}
 	var n int64
-	s.db.Model(&Article{}).Where("id = ?", id).Count(&n)
+	if s.ds {
+		s.db.Model(&DSStory{}).Where("id = ?", id).Count(&n)
+	} else {
+		s.db.Model(&Article{}).Where("id = ?", id).Count(&n)
+	}
 	if n == 0 {
 		c.Status(http.StatusNotFound)
 		return

@@ -137,6 +137,11 @@
       var p = document.createElement('p');
       p.textContent = t;
       if (/^H[234]$/.test(n.tagName)) p.className = 'np-sub';
+      else if (EP.ds && n.tagName === 'P' && n.children.length === 1 && /^(B|STRONG)$/.test(n.children[0].tagName) &&
+        n.children[0].textContent.replace(/\s+/g, ' ').trim() === t) {
+        p.className = t.length <= 100 ? 'np-sub' : 'np-bold'; // a paragraph all in bold: the site's subhead
+      }
+      if (n.dataset && n.dataset.story) p.dataset.story = n.dataset.story; // a brief's headline opens its story
       out.push(p);
     });
     if (!out.length) {
@@ -189,6 +194,7 @@
     var rest = document.createElement('p');
     rest.className = 'np-cont' + (p.classList.contains('np-sub') ? ' np-sub' : '');
     rest.textContent = words.slice(lo).join(' ');
+    for (var k in p.dataset) rest.dataset[k] = p.dataset[k]; // whose text it is
     return rest;
   }
   function pour(box, list, segs) {
@@ -203,7 +209,7 @@
         var n = list[i];
         col.appendChild(n);
         if (col.scrollHeight <= g.h + 0.5) { i++; continue; }
-        if (n.tagName === 'P') {
+        if (n.tagName === 'P' && !n.classList.contains('np-sub')) {
           var rest = splitP(n, col, g.h);
           if (rest) list[i] = rest; else col.removeChild(n);
         } else if (col.children.length > 1 || ((n.classList.contains('np-stackhead') || n.tagName === 'FIGURE') && g.y + g.h < box.offsetHeight - LH * 2)) {
@@ -212,6 +218,13 @@
           col.removeChild(n);
         } else {
           i++; // a brief longer than a whole column keeps what fits
+        }
+        // A headline is not left at the foot of a stretch: it goes on with
+        // its story's first lines.
+        var foot = col.lastElementChild;
+        if (foot && col.children.length > 1 && i > 0 && list[i - 1] === foot && (foot.classList.contains('np-stackhead') || foot.classList.contains('np-sub'))) {
+          col.removeChild(foot);
+          i--;
         }
         break;
       }
@@ -255,8 +268,12 @@
       if (p.x + p.w / 2 < W / 2) left = Math.max(left, p.x + p.w + GUT); else right = Math.min(right, p.x - GUT);
     });
     if (right - left < W * 0.4) {
-      pics.forEach(function (p) { if (p.y <= y + 40) y = Math.max(y, p.y + p.h + 6); });
-      left = 0; right = W;
+      // Too narrow beside the picture: under it, across the box; but not
+      // where that leaves the story no room (it stays beside the picture,
+      // in a column at least).
+      var below = y;
+      pics.forEach(function (p) { if (p.y <= y + 40) below = Math.max(below, p.y + p.h + 6); });
+      if (H - below >= LH * 6 + 70 || right - left < 140) { y = below; left = 0; right = W; }
     }
     // The head ends above the first picture under it.
     var maxH = H - y - LH * 3;
@@ -271,6 +288,14 @@
     if (box.dataset.laid) return;
     box.dataset.laid = '1';
     var W = box.offsetWidth, H = box.offsetHeight, cols = +box.dataset.cols || 1;
+    if (EP.ds && box.classList.contains('np-k-story')) {
+      // A photo set a little below the box's top starts at its top: no strip
+      // of text above it, no headline set over it.
+      $$(':scope > .np-pic', box).forEach(function (f) {
+        var t = f.offsetTop;
+        if (t > 0 && t <= 40) { f.style.top = '0px'; f.style.height = (f.offsetHeight + t) + 'px'; }
+      });
+    }
     var pics = $$(':scope > .np-pic', box).map(rectOf);
     var obst = pics.map(function (p) { return { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 8 }; });
     // A smaller box set over this one (a quote, a fact box, a photo): the
@@ -311,49 +336,82 @@
       return;
     }
     var head = box.querySelector(':scope > .np-head, :scope > .np-brief-head');
-    if (head) obst.push(head.classList.contains('np-head') ? placeHead(box, head, W, H, pics.concat(insets)) : { x: 0, y: 0, w: W, h: head.offsetHeight + 4 });
-    var list = box.classList.contains('np-k-jump') ? (jumps[box.dataset.jump] || []).map(function (n) { return n.cloneNode(true); }) : textItems(box.querySelector('.np-src'));
+    if (head) {
+      var hr = head.classList.contains('np-head') ? placeHead(box, head, W, H, pics.concat(insets)) : { x: 0, y: 0, w: W, h: head.offsetHeight + 4 };
+      obst.push(hr);
+      if (EP.ds && head.classList.contains('np-head') && hr.w < W - 4) {
+        // A headline set beside a photo: the photo runs down to the foot of
+        // the box, and the story's text under the headline (no strip of its
+        // text under the photo, read before the headline).
+        $$(':scope > .np-pic', box).forEach(function (f, i) {
+          var p = pics[i];
+          if (!p || p.y > 40 || H - (p.y + p.h) > H * 0.3 || p.y + p.h >= H) return;
+          if (p.x + p.w <= hr.x + 1 || p.x >= hr.x + hr.w - 1) {
+            p.h = H - p.y;
+            f.style.height = p.h + 'px';
+            obst[i] = { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 8 };
+          }
+        });
+      }
+    }
+    // The text to set (made afresh for each setting: setting it cuts its
+    // paragraphs where the columns end).
+    var items = function () {
+      var list = box.classList.contains('np-k-jump') ? (jumps[box.dataset.jump] || []).map(function (n) { return n.cloneNode(true); }) : textItems(box.querySelector('.np-src'));
+      if (!list.length) return list;
+      // Stories set under this one (fillBox): each under its own headline.
+      // In the IN BRIEF column each is a brief: its headline and first lines.
+      // Elsewhere a story set under another has its headline, its photo (the
+      // column's width) and its text.
+      var brief = box.classList.contains('np-k-brief');
+      (box._stack || []).forEach(function (t) {
+        var h = t.content.querySelector('.np-stackhead'), text = textItems(t.content.querySelector('.np-src'));
+        if (brief) {
+          var item = document.createElement('div');
+          item.className = 'np-bitem';
+          item.dataset.story = t.dataset.story;
+          var h4 = document.createElement('h4');
+          h4.textContent = h ? h.textContent.trim() : '';
+          var p = document.createElement('p');
+          var first = text.length ? text[0].textContent : '';
+          p.textContent = first.length > 320 ? first.slice(0, first.lastIndexOf(' ', 320)) + ' …' : first;
+          item.appendChild(h4);
+          item.appendChild(p);
+          list.push(item);
+          return;
+        }
+        if (h) list.push(h.cloneNode(true));
+        if (t.dataset.img) {
+          var fig = document.createElement('figure');
+          fig.className = 'np-stackfig';
+          var img = document.createElement('img');
+          img.alt = '';
+          img.src = t.dataset.img;
+          img.onerror = function () { fig.remove(); };
+          fig.appendChild(img);
+          list.push(fig);
+        }
+        // Its text is marked as its own: should it go on, the continuation
+        // pages head its rest with its headline.
+        var hh = h && h.querySelector('h4');
+        text.forEach(function (n) { n.dataset.of = t.dataset.story; n.dataset.ofTitle = hh ? hh.textContent : ''; });
+        list = list.concat(text);
+      });
+      if (!box.classList.contains('np-k-jump') && list[0].tagName === 'P') list[0].classList.add('np-first');
+      return list;
+    };
+    var list = items();
     if (!list.length) return;
-    // Stories set under this one (fillBox): each under its own headline.
-    // In the IN BRIEF column each is a brief: its headline and first lines.
-    // Elsewhere a story set under another has its headline, its photo (the
-    // column's width) and its text.
-    var brief = box.classList.contains('np-k-brief');
-    (box._stack || []).forEach(function (t) {
-      var h = t.content.querySelector('.np-stackhead'), text = textItems(t.content.querySelector('.np-src'));
-      if (brief) {
-        var item = document.createElement('div');
-        item.className = 'np-bitem';
-        item.dataset.story = t.dataset.story;
-        var h4 = document.createElement('h4');
-        h4.textContent = h ? h.textContent.trim() : '';
-        var p = document.createElement('p');
-        var first = text.length ? text[0].textContent : '';
-        p.textContent = first.length > 320 ? first.slice(0, first.lastIndexOf(' ', 320)) + ' …' : first;
-        item.appendChild(h4);
-        item.appendChild(p);
-        list.push(item);
-        return;
-      }
-      if (h) list.push(h.cloneNode(true));
-      if (t.dataset.img) {
-        var fig = document.createElement('figure');
-        fig.className = 'np-stackfig';
-        var img = document.createElement('img');
-        img.alt = '';
-        img.src = t.dataset.img;
-        img.onerror = function () { fig.remove(); };
-        fig.appendChild(img);
-        list.push(fig);
-      }
-      list = list.concat(text);
-    });
-    if (!box.classList.contains('np-k-jump') && list[0].tagName === 'P') list[0].classList.add('np-first');
     var lh = LH * (+box.dataset.ts || 1);
     var segs = segments(W, H, cols, obst, lh);
     var see = box.querySelector('.np-see');
-    if (see && segs.length) segs[segs.length - 1].h -= lh;
     var r = pour(box, list, segs);
+    if (see && r.rest.length && segs.length) {
+      // It goes on: set again, a line kept at the foot for "SEE PAGE".
+      $$(':scope > .np-col', box).forEach(function (c) { c.remove(); });
+      segs[segs.length - 1].h -= lh;
+      r = pour(box, items(), segs);
+    }
     // How much of the room for text the text takes, for fillBox.
     var room = 0, used = 0;
     segs.forEach(function (g) { room += g.w * g.h; });
@@ -369,6 +427,14 @@
         var g = segs[segs.length - 1];
         see.hidden = false;
         see.style.cssText = 'left:' + g.x + 'px;top:' + (g.y + g.h) + 'px;width:' + g.w + 'px';
+        jumps[box.dataset.jump] = r.rest;
+      } else if (r.rest.length && EP.ds) {
+        // No room at all for its text here (its photo and headline take the
+        // box): all of it goes on, "SEE PAGE" under the headline.
+        var hd = box.querySelector(':scope > .np-head, :scope > .np-brief-head');
+        var at = hd ? Math.min(H - lh, hd.offsetTop + hd.offsetHeight + 2) : H - lh;
+        see.hidden = false;
+        see.style.cssText = 'left:' + (hd ? hd.offsetLeft : 0) + 'px;top:' + at + 'px;width:' + (hd ? hd.offsetWidth : W) + 'px';
         jumps[box.dataset.jump] = r.rest;
       } else {
         see.hidden = true;
@@ -415,14 +481,32 @@
   // The next story to set under a box's own: a box kept for a story's rest
   // takes its own story first, then the page's spares (anyPage: those of
   // any page of its edition; 'all': of any page at all).
+  // The Daily Star edition's desks whose stories may fill each other's
+  // gaps: the news desks among themselves, the views, the features; sport
+  // and business each only their own.
+  var FAMILY = { front: 'news', back: 'news', national: 'news', city: 'news', district: 'news', world: 'news', tech: 'news', photo: 'news',
+    editorial: 'views', opinion: 'views', law: 'views', 'slow-reads': 'views',
+    arts: 'features', books: 'features', weekend: 'features', ds: 'features', health: 'features', lifestyle: 'features', youth: 'features',
+    sports: 'sports', business: 'business' };
+  function family(desk) { return FAMILY[desk || ''] || desk || ''; }
   function nextSpare(box, anyPage) {
     var alt = box.querySelector(':scope > template.np-alt');
     if (alt && !alt.dataset.used) return alt;
     var pg = box.closest('.np-page');
     var from = anyPage === 'all' ? pages : anyPage ? $$('.np-page').filter(function (p) { return p.dataset.group === pg.dataset.group; }) : [pg];
-    for (var i = 0; i < from.length; i++) {
-      var t = $$('template.np-spare', from[i]).filter(function (t) { return !t.dataset.used; })[0];
-      if (t) return t;
+    var fam = EP.ds && anyPage ? family(pg.dataset.desk) : null;
+    // The day's stories first; then, to fill the last gaps, the older ones
+    // the continuation pages would end on (the Daily Star edition's
+    // fillers), of the box's own kind of news, its own desk's first.
+    for (var pass = 0; pass < (anyPage === 'all' ? 2 : 1); pass++) {
+      var cands = [];
+      for (var i = 0; i < from.length; i++) {
+        cands = cands.concat($$('template.np-spare', from[i]).filter(function (t) {
+          return !t.dataset.used && !t.dataset.filler === !pass && (!fam || family(t.dataset.desk) === fam);
+        }));
+      }
+      var own = cands.filter(function (t) { return fam && t.dataset.desk === pg.dataset.desk; })[0];
+      if (own || cands[0]) return own || cands[0];
     }
     return null;
   }
@@ -467,7 +551,7 @@
       img.src = box.dataset.img;
       img.onerror = function () { added.remove(); relay(box); };
       var cap = document.createElement('figcaption');
-      cap.textContent = 'PHOTO: COLLECTED';
+      cap.textContent = box.hasAttribute('data-credit') ? box.dataset.credit : 'PHOTO: COLLECTED';
       added.appendChild(img);
       added.appendChild(cap);
       added.style.cssText = 'left:0;top:0;width:' + W + 'px;height:0';
@@ -501,19 +585,22 @@
         t.dataset.used = '1';
         box._stack = (box._stack || []).concat([t]);
         relay(box);
-        // (The Daily Star edition sets a story under another only whole: one
-        // that does not fit goes on the continuation pages instead.)
         if (!fits(box) && (EP.ds || !showsText(box, t))) {
+          // The Daily Star edition: a story set under another that does not
+          // fit goes on in the continuation pages ("SEE PAGE"), as the paper
+          // runs a story into a page's gap, when its headline and first
+          // lines show here (an older story only so to fill the last gaps).
+          if (EP.ds && box.querySelector('.np-see') && showsText(box, t) && (!t.dataset.filler || anyPage === 'all')) break;
           box._stack.pop();
           delete t.dataset.used;
           relay(box);
           break;
         }
       }
-      if (!fits(box)) { endOnSentence($$(':scope > .np-col', box).pop()); return; }
+      if (!fits(box)) { if (!EP.ds) endOnSentence($$(':scope > .np-col', box).pop()); return; }
       if (emptyShare(box) < 0.04) return;
     }
-    var a = 1, b = 1.45;
+    var a = 1, b = EP.ds ? 1.2 : 1.45; // (the Daily Star edition's text stays near one size)
     box.dataset.ts = b;
     box.style.setProperty('--ts', b);
     relay(box);
@@ -533,7 +620,9 @@
     // paper gives a short story a big head.
     var h3 = story && box.querySelector(':scope > .np-head h3');
     if (h3 && fits(box) && emptyShare(box) >= 0.1) {
-      var hs = parseFloat(getComputedStyle(h3).fontSize), top = Math.min(hs * 2, 64);
+      // (The Daily Star edition's inside pages keep a short story's head
+      // near its size: no banner over a few lines.)
+      var hs = parseFloat(getComputedStyle(h3).fontSize), top = EP.ds && !box.closest('.np-front') ? Math.min(hs * 1.3, 40) : Math.min(hs * 2, 64);
       while (hs + 2 <= top) {
         box.dataset.hs = hs + 2;
         relay(box);
@@ -597,67 +686,130 @@
   // through the group's continuation boxes; the type is set smaller should
   // they not hold it all. Each story's "SEE PAGE" names where it goes on.
   function layFlows() {
-    var chains = {}, order = [];
+    var chains = {}, order = [], groups = [];
     $$('.np-box.np-k-flow').forEach(function (b) {
-      var g = b.dataset.flowGroup;
+      var g = b.closest('.np-page').dataset.group || '';
       if (!chains[g]) { chains[g] = []; order.push(g); }
       chains[g].push(b);
     });
-    order.forEach(function (g) { pourChain(chains[g]); });
+    pages.forEach(function (p) { var g = p.dataset.group || ''; if (groups.indexOf(g) < 0) groups.push(g); });
+    // The Dhaka Edition's run also takes the spares of a supplement that has
+    // no continuation page.
+    var main = chains[''] ? '' : order[0];
+    order.forEach(function (g) {
+      var from = [g];
+      if (g === main) groups.forEach(function (x) { if (!chains[x] && x !== g) from.push(x); });
+      pourChain(chains[g], from);
+    });
   }
-  function flowItems(boxes) {
-    var items = [];
+  // What a run of continuation boxes sets: the rest of every box of its
+  // group's pages that goes on, in the pages' order, each under its headline
+  // and "FROM PAGE 3"; the stories no page took, whole; and apart, the older
+  // stories it may end on (fillers). Each node is marked with whose it is.
+  function flowItems(boxes, groups) {
+    var items = [], fillers = [];
     $$('template.np-flowitem', boxes[0]).forEach(function (t) {
       var rest = jumps[t.dataset.key];
       if (!rest || !rest.length) return;
       var src = $('.np-box[data-jump="' + t.dataset.key + '"]');
       var h = document.createElement('div');
       h.className = 'np-stackhead np-flowhead';
-      h.dataset.key = t.dataset.key;
+      h.dataset.key = h.dataset.fk = t.dataset.key;
       if (src && src.dataset.story) h.dataset.story = src.dataset.story;
+      // (The rest of a story set under the box's own is headed by its own
+      // headline.)
+      var of = rest[0].dataset && rest[0].dataset.of;
+      if (of) h.dataset.story = of;
       var h4 = document.createElement('h4');
-      h4.textContent = t.dataset.title;
+      h4.textContent = of ? rest[0].dataset.ofTitle : t.dataset.title;
       var from = document.createElement('p');
       from.className = 'np-from';
       from.textContent = 'FROM PAGE ' + t.dataset.from;
       h.appendChild(h4);
       h.appendChild(from);
       items.push(h);
-      rest.forEach(function (n) { var c = n.cloneNode(true); c.classList.remove('np-first'); items.push(c); });
+      rest.forEach(function (n) { var c = n.cloneNode(true); c.classList.remove('np-first'); c.dataset.fk = t.dataset.key; items.push(c); });
     });
-    // Whole stories no page took.
-    var group = boxes[0].closest('.np-page').dataset.group || '';
-    pages.filter(function (p) { return (p.dataset.group || '') === group; }).forEach(function (p) {
+    pages.filter(function (p) { return groups.indexOf(p.dataset.group || '') >= 0; }).forEach(function (p) {
       $$('template.np-spare', p).forEach(function (t) {
-        if (t.dataset.used) return;
+        if (t.dataset.used && !t.dataset.flowed) return;
+        var fk = 's' + t.dataset.story, part = [];
         var head = t.content.querySelector('.np-stackhead');
-        if (head) items.push(head.cloneNode(true));
-        textItems(t.content.querySelector('.np-src')).forEach(function (n) { items.push(n); });
+        if (head) part.push(head.cloneNode(true));
+        textItems(t.content.querySelector('.np-src')).forEach(function (n) { part.push(n); });
+        part.forEach(function (n) { n.dataset.fk = fk; });
+        if (t.dataset.filler) fillers.push({ t: t, fk: fk, nodes: part }); else items = items.concat(part);
       });
     });
-    return items;
+    return { items: items, fillers: fillers };
   }
-  function pourChain(boxes) {
-    for (var ts = 1; ts > 0.74; ts -= 0.05) {
-      var list = flowItems(boxes);
-      boxes.forEach(function (b) {
-        $$(':scope > .np-col', b).forEach(function (c) { c.remove(); });
-        b.dataset.ts = ts.toFixed(2);
-        b.style.setProperty('--ts', b.dataset.ts);
-        if (!list.length) return;
-        var segs = segments(b.offsetWidth, b.offsetHeight, +b.dataset.cols || 6, [], LH * ts);
-        list = pour(b, list, segs).rest;
-      });
-      if (!list.length) break;
-      if (ts < 0.8) (window.EPerrors = window.EPerrors || []).push('the continuation pages hold not all: ' + list.length + ' paragraphs left');
-    }
+  // Sets a run's text through its boxes in type ts; what is left over.
+  function pourRun(boxes, list, ts) {
     boxes.forEach(function (b) {
-      var gno = b.closest('.np-page').dataset.gno;
+      $$(':scope > .np-col', b).forEach(function (c) { c.remove(); });
+      b.dataset.ts = ts.toFixed(3);
+      b.style.setProperty('--ts', b.dataset.ts);
+      if (!list.length) return;
+      var segs = segments(b.offsetWidth, b.offsetHeight, +b.dataset.cols || 6, [], LH * ts);
+      list = pour(b, list, segs).rest;
+    });
+    return list;
+  }
+  // How full a run's last box is.
+  function runFull(boxes) {
+    var b = boxes[boxes.length - 1], cols = +b.dataset.cols || 6, used = 0;
+    $$(':scope > .np-col', b).forEach(function (c) {
+      var last = c.lastElementChild;
+      used += last ? Math.min(c.offsetHeight, last.offsetTop + last.offsetHeight) : 0;
+    });
+    return used / (cols * b.offsetHeight);
+  }
+  // The continuation pages hold every story's rest whole: in the plain type
+  // with the fillers that fit after them (one cut short is taken out, and
+  // those after it); in type a little smaller should even the day's stories
+  // not fit; the type a little larger, should the last page still have room.
+  function pourChain(boxes, groups) {
+    var f = flowItems(boxes, groups), keep = {};
+    var all = function (fs) {
+      var g = flowItems(boxes, groups), list = g.items;
+      g.fillers.forEach(function (x) { if (fs[x.fk]) list = list.concat(x.nodes); });
+      return list;
+    };
+    f.fillers.forEach(function (x) { keep[x.fk] = true; });
+    var left = pourRun(boxes, all(keep), 1);
+    var filler = function (n) { return !!(n.dataset && keep[n.dataset.fk]); };
+    if (left.length && left.every(filler)) {
+      var cut = false;
+      f.fillers.forEach(function (x) { if (x.fk === left[0].dataset.fk) cut = true; if (cut) delete keep[x.fk]; });
+      left = pourRun(boxes, all(keep), 1);
+    }
+    if (left.length) {
+      // Even the day's stories do not fit: no filler, the type smaller.
+      keep = {};
+      var lo = 0.75, hi = 1;
+      for (var k = 0; k < 5; k++) {
+        var mid = (lo + hi) / 2;
+        if (pourRun(boxes, all(keep), mid).length) hi = mid; else lo = mid;
+      }
+      left = pourRun(boxes, all(keep), lo);
+      if (left.length) (window.EPerrors = window.EPerrors || []).push('the continuation pages hold not all: ' + left.length + ' paragraphs left');
+    } else if (runFull(boxes) < 0.9) {
+      // Room left on the last page: the largest type that still holds it all.
+      var lo2 = 1, hi2 = 1.3;
+      for (var j = 0; j < 4; j++) {
+        var m = (lo2 + hi2) / 2;
+        if (pourRun(boxes, all(keep), m).length) hi2 = m; else lo2 = m;
+      }
+      pourRun(boxes, all(keep), lo2);
+    }
+    f.fillers.forEach(function (x) { if (keep[x.fk]) { x.t.dataset.used = '1'; x.t.dataset.flowed = '1'; } });
+    boxes.forEach(function (b) {
+      var gno = b.closest('.np-page').dataset.gno, cols = +b.dataset.cols || 6;
       $$('.np-flowhead', b).forEach(function (h) {
         var see = $('.np-box[data-jump="' + h.dataset.key + '"] .np-see');
         if (!see) return;
-        var x = b.offsetLeft + h.parentNode.offsetLeft;
-        see.textContent = 'SEE PAGE ' + gno + ' COL ' + Math.min(6, Math.max(1, Math.round((x - 35) / 158.6) + 1));
+        var col = Math.round(h.parentNode.offsetLeft / ((b.offsetWidth + GUT) / cols)) + 1;
+        see.textContent = 'SEE PAGE ' + gno + ' COL ' + Math.min(cols, Math.max(1, col));
       });
     });
   }
@@ -700,6 +852,7 @@
   function storiesOn(n) {
     var seen = {}, out = [];
     $$('[data-story]', pages[n - 1]).forEach(function (s) {
+      if (s.tagName === 'TEMPLATE' && s.dataset.filler) return; // listed where it is printed, if it is
       var id = s.dataset.story;
       if (id && !seen[id]) { seen[id] = true; out.push(id); }
     });
@@ -1163,6 +1316,7 @@
       pics.push(it);
     });
     $$(TEXT, pg).forEach(function (el) {
+      if (el.closest('.np-col')) return; // set with its column's text (a headline set under another story)
       var t = el.innerText.replace(/\s+$/, '').replace(/^\s+/, '');
       var wb = t && wordsBox(el);
       var r = wb && shown(el, pg, wb);

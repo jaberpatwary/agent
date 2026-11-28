@@ -189,7 +189,14 @@ func funcs() template.FuncMap {
 		"lower":        strings.ToLower,
 		"teasers":      frontTeasers,
 		"bizTeaser":    bizTeaser,
+
+		"storiesAndFillers": storiesAndFillers,
 	}
+}
+
+// storiesAndFillers are a page's stories and the older ones it may print.
+func storiesAndFillers(p drawnPage) []Article {
+	return append(append([]Article(nil), p.Stories...), p.Fillers...)
 }
 
 var (

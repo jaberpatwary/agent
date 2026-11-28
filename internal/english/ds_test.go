@@ -65,6 +65,8 @@ const dsPageHTML = `<html><head><meta name="description" content="The lede."></h
 <div class="mb-5 hide-for-print"><div class="rsi-dfp-loader"></div></div>
 <div class="mb-5 hide-for-print"><div class="google-references-banner"><a href="#"><span>Tap here to add The Daily Star as a trusted source</span></a></div></div>
 <p>&nbsp;</p><h3>A subhead</h3><p dir="ltr">Second paragraph.</p>
+<div class="related-card-news flex pmb gap-[16px] related-left"><div class="img"><a href="/culture/x-4333886"><img src="https://www.thedailystar.net/sites/default/files/2026-11/x.jpg" alt="x"></a></div>
+<div class="text flex-1"><div class="related-more-link"><a href="/culture/x-4333886">Read more</a></div><h3 class="card-title mb-0"><a href="/culture/x-4333886">Another story's headline</a></h3></div></div>
 <figure role="group" class="caption caption-drupal-media"><div class="featured-image"><span class="lg-gallery" data-src="/sites/default/files/2026-11/inline.jpg">
 <div class="field__label visually-hidden">Image</div><img src="/sites/default/files/styles/big_4/public/2026-11/inline.jpg.avif"></span><div class="image-caption"> </div></div>
 <figcaption>Photo: Someone&nbsp;</figcaption></figure>
@@ -120,7 +122,7 @@ func TestParseDSPage(t *testing.T) {
 			t.Errorf("body lacks %s:\n%s", want, s.Body)
 		}
 	}
-	for _, not := range []string{"Tap here", "Google News", "googletag", "rsi-dfp", ">Image<", "&nbsp;", "<p></p>"} {
+	for _, not := range []string{"Tap here", "Google News", "googletag", "rsi-dfp", ">Image<", "&nbsp;", "<p></p>", "Read more", "Another story's headline", "x.jpg"} {
 		if strings.Contains(s.Body, not) {
 			t.Errorf("body holds %q", not)
 		}

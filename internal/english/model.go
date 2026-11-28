@@ -119,4 +119,8 @@ type EditionPage struct {
 	Desk  string `json:"desk,omitempty"`
 	Cont  bool   `json:"cont,omitempty"`
 	Older bool   `json:"older,omitempty"`
+	// Fillers are a desk's older stories, dated, that the continuation pages
+	// may print whole after everything of the day, should they have room
+	// left (epaper.js prints only those that fit, so no page ends half empty).
+	Fillers []string `json:"fillers,omitempty"`
 }
