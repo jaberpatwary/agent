@@ -369,6 +369,8 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
    each page's number and name until its picture is drawn in. */
 .ep-setting .ep-scale:not(.ep-cur) { position: absolute; left: -200000px; top: 0; visibility: hidden; pointer-events: none; } /* far out of view: their photos wait until shown */
 .ep-setnote { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 5px 14px; border-radius: 14px; background: rgba(20, 30, 40, .78); color: #fff; font: 500 12.5px var(--ui); white-space: nowrap; pointer-events: none; }
+/* A continuation page waits for every other page to be set first. */
+.ep-setting .np-page.np-waiting::after { content: "Setting this page…"; position: absolute; top: 42%; left: 50%; transform: translateX(-50%); z-index: 30; padding: 12px 30px; border-radius: 30px; background: rgba(20, 30, 40, .78); color: #fff; font: 600 28px var(--ui); white-space: nowrap; }
 .ep-cookies { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .ep-cookies[hidden] { display: none; }
 .ep-cookies-box { background: #fff; border-radius: 10px; width: min(800px, 100%); padding: 22px 34px 18px; text-align: center; font-family: var(--ui); }

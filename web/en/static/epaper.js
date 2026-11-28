@@ -713,36 +713,46 @@
   }
   // Work done in slices of about 30 ms: between them the page answers
   // clicks (the page list, the menu, the tools) and shows how far it is.
+  // (jobs: a list, or a function giving the next job, null when none is
+  // left.)
   function sliced(jobs, step, done) {
-    var i = 0;
+    var i = 0, list = typeof jobs !== 'function';
+    var next = list ? function () { return i < jobs.length ? jobs[i++] : null; } : jobs;
     (function slice() {
-      var t0 = Date.now();
-      while (i < jobs.length && Date.now() - t0 < 30) {
-        try { jobs[i](); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
-        i++;
+      var t0 = Date.now(), job = null;
+      while (Date.now() - t0 < 30 && (job = next())) {
+        try { job(); } catch (e) { (window.EPerrors = window.EPerrors || []).push(String(e && e.stack || e)); }
       }
-      step(i / jobs.length);
-      if (i < jobs.length) setTimeout(slice, 0); else done();
+      if (list) step(i / jobs.length);
+      if (job) setTimeout(slice, 0); else done();
     })();
   }
   function setPages(done) {
     // A page out of view has no size to measure: all are shown while the
     // text is set (those not in view kept out of sight), then the view is
-    // drawn again. The page in view is set first.
+    // drawn again. Each page's own boxes first, the page in view before
+    // the others, and a page turned to meanwhile before the rest; then the
+    // gaps; then the continuation pages (marked "being set" till then).
     pages.forEach(function (p) { p.parentNode.style.display = 'block'; });
     var t0 = Date.now(), times = EP.times = {}, jobs = [];
     var mark = function (name) { jobs.push(function () { times[name] = Date.now() - t0; }); };
-    var order = pages.slice(), cur = pageEl(state.page);
-    order.splice(order.indexOf(cur), 1);
-    order.unshift(cur);
-    order.forEach(function (p) {
-      jobs.push(function () {
+    var own = pages.map(function (p) {
+      var list = [function () {
         // A smaller box set over a bigger one shows above it.
         $$('.np-box', p).forEach(function (b) { b.style.zIndex = Math.max(1, 2000 - Math.round(b.offsetWidth * b.offsetHeight / 500)); });
         rules(p);
-      });
-      $$('.np-box:not(.np-k-jump):not(.np-k-flow)', p).forEach(function (b) { jobs.push(function () { safeLay(b); }); });
+      }];
+      $$('.np-box:not(.np-k-jump):not(.np-k-flow)', p).forEach(function (b) { list.push(function () { safeLay(b); }); });
+      if (p.querySelector('.np-k-flow')) p.classList.add('np-waiting');
+      return list;
     });
+    var at = 0;
+    var next = function () {
+      var cur = own[state.page - 1];
+      if (cur && cur.length) return cur.shift();
+      for (; at < own.length; at++) if (own[at].length) return own[at].shift();
+      return jobs.shift() || null;
+    };
     mark('boxes');
     jobs.push(function () {
       pages.forEach(function (p) { $$('.np-box.np-k-jump', p).forEach(safeLay); });
@@ -767,8 +777,9 @@
     });
     mark('gaps');
     if (EP.ds) jobs.push(layFlows);
+    jobs.push(function () { $$('.np-waiting', stage).forEach(function (p) { p.classList.remove('np-waiting'); }); });
     mark('continued');
-    sliced(jobs, function (f) { if (setNote) setNote.textContent = 'Setting the pages… ' + Math.round(f * 100) + '%'; }, done);
+    sliced(next, function () {}, done);
   }
 
   // The continuation pages (the Daily Star edition): the rest of every story
@@ -1751,12 +1762,7 @@
     thumbs(); // the pages' pictures as they come, until they are set
     return Promise.race([fontsIn, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
       setting = true;
-      body.classList.add('ep-setting');
-      setNote = document.createElement('div');
-      setNote.className = 'ep-setnote';
-      setNote.setAttribute('role', 'status');
-      setNote.textContent = 'Setting the pages…';
-      stage.appendChild(setNote);
+      body.classList.add('ep-setting'); // (set quietly: no note of how far)
       setPages(function () {
         pagesSet();
         // Kept without the text the boxes were set from (set already).
@@ -1770,7 +1776,7 @@
               return c.outerHTML;
             }) });
           } catch (e) {}
-        }, 400);
+        }, 0);
       });
     });
   });
