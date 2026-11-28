@@ -44,6 +44,10 @@ services:
       # with this copy's templates and styles (set EN_MIRROR empty in .env to
       # lay out this copy's own e-paper instead).
       EN_MIRROR: "${EN_MIRROR-https://bangla-news-portal.onrender.com}"
+      # The e-paper made from The Daily Star's own website: its stories are
+      # read whole from thedailystar.net every 20 minutes (internal/english/
+      # dsstory.go). This copy only; set DS_EPAPER=false in .env to stop it.
+      DS_EPAPER: "${DS_EPAPER:-true}"
       # Shared secret for /api/n8n/* (set in .env). Empty disables that API.
       N8N_API_KEY: "${N8N_API_KEY:-}"
       APP_ENV: "development"

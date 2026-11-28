@@ -40,6 +40,15 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 	if err := db.AutoMigrate(&Article{}, &Seen{}, &Edition{}, &EpaperRead{}, &PrintPlan{}); err != nil {
 		return fmt.Errorf("english: migrate: %w", err)
 	}
+	// The e-paper made from The Daily Star's own website (dsstory.go): the
+	// local copy only.
+	dsEpaper := strings.EqualFold(os.Getenv("DS_EPAPER"), "true")
+	if dsEpaper {
+		if err := db.AutoMigrate(&DSStory{}, &DSRank{}); err != nil {
+			return fmt.Errorf("english: migrate ds_stories: %w", err)
+		}
+		startDSFetcher(db)
+	}
 	loadPrintPlans(db)
 	tpl, err := template.New("").Funcs(funcs()).ParseGlob(TemplateDir + "/*.html")
 	if err != nil {
