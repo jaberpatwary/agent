@@ -552,7 +552,7 @@
     var alt = box.querySelector(':scope > template.np-alt');
     if (alt && !alt.dataset.used) return alt;
     var pg = box.closest('.np-page');
-    var from = anyPage === 'all' ? pages : anyPage ? $$('.np-page').filter(function (p) { return p.dataset.group === pg.dataset.group; }) : [pg];
+    var from = anyPage === 'all' ? pages : anyPage ? pages.filter(function (p) { return p.dataset.group === pg.dataset.group; }) : [pg];
     var fam = EP.ds && anyPage ? family(pg.dataset.desk) : null;
     // The day's stories first; then, to fill the last gaps, the older ones
     // the continuation pages would end on (the Daily Star edition's
@@ -746,7 +746,7 @@
     mark('boxes');
     jobs.push(function () {
       pages.forEach(function (p) { $$('.np-box.np-k-jump', p).forEach(safeLay); });
-      $$('.np-box.np-k-jump').forEach(function (b) {
+      $$('.np-box.np-k-jump', stage).forEach(function (b) {
         if (!b.querySelector('.np-col')) {
           try { useAlt(b); } catch (e) { b.classList.add('np-empty'); }
         }
@@ -778,7 +778,7 @@
   // they not hold it all. Each story's "SEE PAGE" names where it goes on.
   function layFlows() {
     var chains = {}, order = [], groups = [];
-    $$('.np-box.np-k-flow').forEach(function (b) {
+    $$('.np-box.np-k-flow', stage).forEach(function (b) {
       var g = b.closest('.np-page').dataset.group || '';
       if (!chains[g]) { chains[g] = []; order.push(g); }
       chains[g].push(b);
@@ -802,7 +802,7 @@
     $$('template.np-flowitem', boxes[0]).forEach(function (t) {
       var rest = jumps[t.dataset.key];
       if (!rest || !rest.length) return;
-      var src = $('.np-box[data-jump="' + t.dataset.key + '"]');
+      var src = stage.querySelector('.np-box[data-jump="' + t.dataset.key + '"]');
       var h = document.createElement('div');
       h.className = 'np-stackhead np-flowhead';
       h.dataset.key = h.dataset.fk = t.dataset.key;
@@ -897,7 +897,7 @@
     boxes.forEach(function (b) {
       var gno = b.closest('.np-page').dataset.gno, cols = +b.dataset.cols || 6;
       $$('.np-flowhead', b).forEach(function (h) {
-        var see = $('.np-box[data-jump="' + h.dataset.key + '"] .np-see');
+        var see = stage.querySelector('.np-box[data-jump="' + h.dataset.key + '"] .np-see');
         if (!see) return;
         var col = Math.round(h.parentNode.offsetLeft / ((b.offsetWidth + GUT) / cols)) + 1;
         see.textContent = 'SEE PAGE ' + gno + ' COL ' + Math.min(cols, Math.max(1, col));
@@ -905,10 +905,27 @@
     });
   }
 
-  // The page list, by supplement: "1 FRONT", "2 NEWS" …, "1 BIZFRONT" …:
-  // made at once, each page's number and name (a click goes to it); each
-  // page's picture is drawn in once the pages are set.
+  // The page list, by supplement: "1 FRONT", "2 NEWS" …, "1 BIZFRONT" …,
+  // each with its page's picture: the page itself, small, with its text,
+  // headlines and photos (the small copies), as the Star's e-paper shows
+  // each page. Made at once (a click goes to the page), from the page as it
+  // comes, then again from the page as set. (The browser draws only the
+  // pictures in view of the list: see epaper.css.)
   var side = $('[data-side]');
+  function thumbOf(p) {
+    var d = dims(p), copy = p.cloneNode(true);
+    $$('.np-src, template', copy).forEach(function (n) { n.remove(); });
+    copy.removeAttribute('data-page');
+    copy.style.transform = 'scale(' + Math.min(86 / d.w, 130 / d.h) + ')';
+    $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
+    $$('.sel', copy).forEach(function (s) { s.classList.remove('sel'); });
+    $$('img', copy).forEach(function (i) {
+      i.loading = 'lazy';
+      var s = i.getAttribute('src') || '';
+      if (s.indexOf('/epaper/img?w=1000') === 0) i.src = s.replace('w=1000', 'w=300');
+    });
+    return copy;
+  }
   function thumbList() {
     pages.forEach(function (p) {
       var list = side.querySelector('[data-thumbs="' + (p.dataset.group || '') + '"]');
@@ -920,9 +937,10 @@
       b.dataset.page = p.dataset.page;
       b.title = p.dataset.gno + ': ' + p.dataset.name;
       var box = document.createElement('div');
-      box.className = 'ep-thumb-box ep-thumb-wait';
+      box.className = 'ep-thumb-box';
       box.style.width = Math.round(d.w * k) + 'px';
       box.style.height = Math.round(d.h * k) + 'px';
+      // (its picture: thumbs)
       var label = document.createElement('span');
       label.textContent = p.dataset.gno + ' ' + p.dataset.name;
       b.appendChild(box);
@@ -931,27 +949,16 @@
       list.appendChild(b);
     });
   }
-  // A page's picture: the page as set without its text (too small to read
-  // there; the boxes show lines instead), its photos the small copies; made
-  // a few at a time, so the page answers meanwhile.
   function thumbs() {
-    sliced(pages.map(function (p) {
-      return function () {
-        var b = side.querySelector('.ep-thumb[data-page="' + p.dataset.page + '"]');
-        if (!b) return;
-        var box = b.querySelector('.ep-thumb-box'), d = dims(p);
-        var copy = p.cloneNode(false), tmp = p.cloneNode(true);
-        $$('.np-col, .np-src, template, .np-see', tmp).forEach(function (n) { n.remove(); });
-        while (tmp.firstChild) copy.appendChild(tmp.firstChild);
-        copy.removeAttribute('data-page');
-        copy.style.transform = 'scale(' + Math.min(86 / d.w, 130 / d.h) + ')';
-        $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
-        $$('img', copy).forEach(function (i) { i.loading = 'lazy'; var s = i.getAttribute('src') || ''; if (s.indexOf('/epaper/img?w=1000') === 0) i.src = s.replace('w=1000', 'w=300'); });
-        box.textContent = '';
-        box.appendChild(copy);
-        box.classList.remove('ep-thumb-wait');
-      };
-    }), function () {}, function () {});
+    var t = Date.now();
+    pages.forEach(function (p) {
+      var b = side.querySelector('.ep-thumb[data-page="' + p.dataset.page + '"]');
+      var box = b && b.querySelector('.ep-thumb-box');
+      if (!box) return;
+      box.textContent = '';
+      box.appendChild(thumbOf(p));
+    });
+    EP.thumbMs = Date.now() - t;
   }
   // A group opens and closes by a click anywhere on its head (its name or
   // its + / −), as on the Star's e-paper; the + / − button takes the keys.
@@ -1741,6 +1748,7 @@
       pagesSet();
       return;
     }
+    thumbs(); // the pages' pictures as they come, until they are set
     return Promise.race([fontsIn, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
       setting = true;
       body.classList.add('ep-setting');
