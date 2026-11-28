@@ -107,6 +107,62 @@
   if (!stage) return;
   var pages = Array.prototype.slice.call(stage.querySelectorAll('.np-page'));
   var state = { page: Math.max(1, Math.min(pages.length, EP.page || 1)), view: EP.view === 1 ? 1 : 2, story: null, fs: 16, all: false };
+
+  // The pages as set are kept in this browser (IndexedDB), named by the
+  // edition's own markup (read here, before anything changes it) and this
+  // script's version: the same edition opened again is shown as set
+  // before, at once; a changed edition (or script) is set again.
+  var laidKey = (function () {
+    var h1 = 0x811c9dc5, h2 = 5381;
+    pages.forEach(function (p) {
+      var s = p.outerHTML;
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 16777619);
+        h2 = (Math.imul(h2, 33) + c) | 0;
+      }
+    });
+    var js = (document.querySelector('script[src*="epaper.js"]') || {}).src || '';
+    return (EP.date || '') + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + (js.split('v=')[1] || '') + ':' + pages.length;
+  })();
+  var laid = {
+    open: function () {
+      return new Promise(function (ok) {
+        try {
+          var r = indexedDB.open('epaper-laid', 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore('pages'); };
+          r.onsuccess = function () { ok(r.result); };
+          r.onerror = r.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      });
+    },
+    get: function () {
+      return laid.open().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (ok) {
+          try {
+            var q = db.transaction('pages', 'readonly').objectStore('pages').get(laidKey);
+            q.onsuccess = function () { ok(q.result || null); };
+            q.onerror = function () { ok(null); };
+          } catch (e) { ok(null); }
+        });
+      });
+    },
+    // Kept: this edition and the three latest others.
+    put: function (value) {
+      laid.open().then(function (db) {
+        if (!db) return;
+        try {
+          var st = db.transaction('pages', 'readwrite').objectStore('pages');
+          var keys = st.getAllKeys();
+          keys.onsuccess = function () {
+            keys.result.filter(function (k) { return k !== laidKey; }).sort().reverse().slice(3).forEach(function (k) { st.delete(k); });
+            st.put(value, laidKey);
+          };
+        } catch (e) {}
+      });
+    }
+  };
   // A page's size in the paper's units: 1008 x 1548 broadsheet, 792 x 1008 tabloid.
   function dims(p) { return { w: +p.dataset.w || 1008, h: +p.dataset.h || 1548 }; }
 
@@ -125,7 +181,7 @@
      2 COL 4") is set in its box on the later page ("FROM PAGE 1"). */
   var LH = 9.8, GUT = 14;
   var jumps = {};
-  var setting = true, setNote = null; // the pages are being set (setPages)
+  var setting = false, setNote = null; // the pages are being set (setPages)
   function textItems(src) {
     var out = [];
     if (!src) return out;
@@ -387,7 +443,9 @@
           fig.className = 'np-stackfig';
           var img = document.createElement('img');
           img.alt = '';
+          img.loading = 'lazy'; // fetched when its page is shown
           img.src = t.dataset.img;
+          if (t.dataset.full) img.dataset.full = t.dataset.full; // the site's own, for InDesign
           img.onerror = function () { fig.remove(); };
           fig.appendChild(img);
           list.push(fig);
@@ -549,7 +607,9 @@
       added.className = 'np-pic';
       var img = document.createElement('img');
       img.alt = '';
+      img.loading = 'lazy';
       img.src = box.dataset.img;
+      if (box.dataset.full) img.dataset.full = box.dataset.full;
       img.onerror = function () { added.remove(); relay(box); };
       var cap = document.createElement('figcaption');
       cap.textContent = box.hasAttribute('data-credit') ? box.dataset.credit : 'PHOTO: COLLECTED';
@@ -871,20 +931,27 @@
       list.appendChild(b);
     });
   }
+  // A page's picture: the page as set without its text (too small to read
+  // there; the boxes show lines instead), its photos the small copies; made
+  // a few at a time, so the page answers meanwhile.
   function thumbs() {
-    pages.forEach(function (p) {
-      var b = side.querySelector('.ep-thumb[data-page="' + p.dataset.page + '"]');
-      if (!b) return;
-      var box = b.querySelector('.ep-thumb-box'), d = dims(p);
-      var copy = p.cloneNode(true);
-      copy.removeAttribute('data-page');
-      copy.style.transform = 'scale(' + Math.min(86 / d.w, 130 / d.h) + ')';
-      $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
-      $$('img', copy).forEach(function (i) { i.loading = 'lazy'; });
-      box.textContent = '';
-      box.appendChild(copy);
-      box.classList.remove('ep-thumb-wait');
-    });
+    sliced(pages.map(function (p) {
+      return function () {
+        var b = side.querySelector('.ep-thumb[data-page="' + p.dataset.page + '"]');
+        if (!b) return;
+        var box = b.querySelector('.ep-thumb-box'), d = dims(p);
+        var copy = p.cloneNode(false), tmp = p.cloneNode(true);
+        $$('.np-col, .np-src, template, .np-see', tmp).forEach(function (n) { n.remove(); });
+        while (tmp.firstChild) copy.appendChild(tmp.firstChild);
+        copy.removeAttribute('data-page');
+        copy.style.transform = 'scale(' + Math.min(86 / d.w, 130 / d.h) + ')';
+        $$('[data-story]', copy).forEach(function (s) { s.removeAttribute('data-story'); s.removeAttribute('tabindex'); });
+        $$('img', copy).forEach(function (i) { i.loading = 'lazy'; var s = i.getAttribute('src') || ''; if (s.indexOf('/epaper/img?w=1000') === 0) i.src = s.replace('w=1000', 'w=300'); });
+        box.textContent = '';
+        box.appendChild(copy);
+        box.classList.remove('ep-thumb-wait');
+      };
+    }), function () {}, function () {});
   }
   // A group opens and closes by a click anywhere on its head (its name or
   // its + / −), as on the Star's e-paper; the + / − button takes the keys.
@@ -1358,7 +1425,7 @@
       var r = shown(im, pg, r0);
       if (!r) return;
       var b = box(r), it = { k: 'img', x: b.x, y: b.y, w: b.w, h: b.h, z: zOf(im) };
-      var src = im.currentSrc || im.src;
+      var src = im.dataset.full || im.currentSrc || im.src; // the site's own photo, not the smaller copy shown
       // (What a box set over it hides stays hidden: the boxes are stacked as
       // here, each over a white ground; so a headline half hidden by a photo
       // shows its ends, as here.)
@@ -1639,28 +1706,64 @@
   });
 
   window.addEventListener('resize', draw);
-  // The text is set once the paper's faces have loaded, the page in view
-  // first, in slices (the page answers clicks the while, and says how far
-  // it is); then the pages' pictures in the page list.
+  // The pages are set: the view drawn again, the pages' pictures in the
+  // page list.
+  var t0 = Date.now();
+  function pagesSet() {
+    EP.setMs = Date.now() - t0;
+    setting = false;
+    body.classList.remove('ep-setting');
+    if (setNote) setNote.remove();
+    setNote = null;
+    draw();
+    if (state.story) $$('[data-story="' + state.story + '"]', stage).forEach(function (s) { s.classList.add('sel'); }); // the story chosen, on the pages as set
+    thumbs();
+    showThumb(side.querySelector('.ep-thumb.on'));
+    body.classList.add('ep-set');
+    EP.readyAt = Math.round(performance.now()); // ms after the page was asked for
+  }
+  // Opened before in this browser, the pages are shown as set then, at
+  // once. Else the text is set once the paper's faces have loaded, the page
+  // in view first, in slices (the page answers clicks the while, and says
+  // how far it is); and the pages as set are kept for the next time.
   var fontsIn = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  Promise.race([fontsIn, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
-    var t0 = Date.now();
-    body.classList.add('ep-setting');
-    setNote = document.createElement('div');
-    setNote.className = 'ep-setnote';
-    setNote.setAttribute('role', 'status');
-    setNote.textContent = 'Setting the pages…';
-    stage.appendChild(setNote);
-    setPages(function () {
-      EP.setMs = Date.now() - t0;
-      setting = false;
-      body.classList.remove('ep-setting');
-      setNote.remove();
-      setNote = null;
-      draw();
-      thumbs();
-      showThumb(side.querySelector('.ep-thumb.on'));
-      body.classList.add('ep-set');
+  laid.get().then(function (saved) {
+    if (saved && saved.pages && saved.pages.length === pages.length) {
+      var t = document.createElement('template');
+      saved.pages.forEach(function (html, i) {
+        t.innerHTML = html;
+        var np = t.content.firstElementChild;
+        if (!np) return;
+        pages[i].parentNode.replaceChild(np, pages[i]);
+        pages[i] = np;
+      });
+      EP.fromStore = true;
+      pagesSet();
+      return;
+    }
+    return Promise.race([fontsIn, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
+      setting = true;
+      body.classList.add('ep-setting');
+      setNote = document.createElement('div');
+      setNote.className = 'ep-setnote';
+      setNote.setAttribute('role', 'status');
+      setNote.textContent = 'Setting the pages…';
+      stage.appendChild(setNote);
+      setPages(function () {
+        pagesSet();
+        // Kept without the text the boxes were set from (set already).
+        setTimeout(function () {
+          try {
+            laid.put({ at: Date.now(), pages: pages.map(function (p) {
+              var c = p.cloneNode(true);
+              $$('.np-src', c).forEach(function (n) { n.remove(); });
+              $$('.sel', c).forEach(function (n) { n.classList.remove('sel'); });
+              c.style.transform = '';
+              return c.outerHTML;
+            }) });
+          } catch (e) {}
+        }, 400);
+      });
     });
   });
   thumbList();

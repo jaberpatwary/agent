@@ -33,6 +33,7 @@ type site struct {
 	tpl *template.Template
 	ds  bool      // the e-paper is the Daily Star edition (DS_EPAPER, dsedition.go)
 	acc *accounts // the e-paper's readers (readers.go)
+	img *epImages // the e-paper's photos, made smaller here (epimg.go)
 }
 
 // editions is the e-paper's editions table: the Daily Star edition's, or the
@@ -105,7 +106,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 	if err != nil {
 		return fmt.Errorf("english: templates: %w", err)
 	}
-	s := &site{db: db, tpl: tpl, ds: dsEpaper, acc: newAccounts(db)}
+	s := &site{db: db, tpl: tpl, ds: dsEpaper, acc: newAccounts(db), img: newEPImages(cfg.ImageStorageDir)}
 	s.routes(r)
 	if dsEpaper {
 		// The AI night editor (dseditor.go), unless DS_AI_EDITOR=false.
@@ -113,7 +114,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 		if !strings.EqualFold(os.Getenv("DS_AI_EDITOR"), "false") {
 			editor = &dsEditor{db: db, ai: ai.NewGateway(cfg)}
 		}
-		startDSEditions(db, startDSFetcher(db), editor)
+		startDSEditions(db, startDSFetcher(db), editor, s.img)
 	}
 
 	// A local copy can show the hosted site's e-paper (see mirror.go); the
@@ -178,6 +179,7 @@ func (s *site) routes(r *gin.Engine) {
 	r.GET("/epaper/auth/:provider", s.oauthStart)
 	r.GET("/epaper/auth/:provider/callback", s.oauthCallback)
 	r.GET("/epaper/editor", s.editorNotes) // the AI night editor's notes (dseditor.go), this computer only
+	r.GET("/epaper/img", s.img.serve)      // the e-paper's photos, made smaller (epimg.go)
 }
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {

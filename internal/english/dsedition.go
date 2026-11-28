@@ -971,9 +971,9 @@ func dsClean(p printPage) printPage {
 // Star's latest plans of the weekday. When the Star's own plans of the day
 // come (in the small hours, epbeta) it is laid out again on them. An edition
 // missing (the computer was off at midnight) is made as soon as it is on.
-func startDSEditions(db *gorm.DB, f *dsFetcher, editor *dsEditor) {
+func startDSEditions(db *gorm.DB, f *dsFetcher, editor *dsEditor, imgs *epImages) {
 	plans := newPlanFetcher()
-	refreshed := map[string]bool{}
+	refreshed, warmed := map[string]bool{}, map[string]bool{}
 	go func() {
 		time.Sleep(45 * time.Second)
 		for {
@@ -995,12 +995,42 @@ func startDSEditions(db *gorm.DB, f *dsFetcher, editor *dsEditor) {
 					log.Printf("[ds] edition %s (%s): %v", date, why, err)
 				} else {
 					log.Printf("[ds] edition %s laid out (%s): %d pages", date, why, n)
+					warmed[date] = false
+				}
+			}
+			// The edition's photos are made smaller before its readers come.
+			if imgs != nil && !warmed[date] {
+				if urls := dsEditionPhotos(db, date); len(urls) > 0 {
+					warmed[date] = true
+					imgs.warm(urls)
 				}
 			}
 			cancel()
 			time.Sleep(time.Minute)
 		}
 	}()
+}
+
+// dsEditionPhotos are the photos of the stories an edition prints.
+func dsEditionPhotos(db *gorm.DB, date string) []string {
+	var ed Edition
+	if db.Table(dsEditionsTable).Where("date = ?", date).First(&ed).Error != nil {
+		return nil
+	}
+	var pages []EditionPage
+	if json.Unmarshal([]byte(ed.Pages), &pages) != nil {
+		return nil
+	}
+	var ids []string
+	for _, p := range pages {
+		ids = append(ids, p.Stories...)
+		ids = append(ids, p.Fillers...)
+	}
+	var urls []string
+	if len(ids) > 0 {
+		db.Model(&DSStory{}).Where("id IN ? AND photo <> ''", ids).Pluck("photo", &urls)
+	}
+	return urls
 }
 
 // dsEditionDue says why the day's edition is to be laid out ("" if not):

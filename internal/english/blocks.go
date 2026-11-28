@@ -191,6 +191,9 @@ func funcs() template.FuncMap {
 		"bizTeaser":    bizTeaser,
 
 		"storiesAndFillers": storiesAndFillers,
+		"epImg":             epImg,
+		"textOnly":          textOnly,
+		"smallPhotos":       smallPhotos,
 	}
 }
 

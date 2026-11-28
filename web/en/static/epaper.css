@@ -367,8 +367,11 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 /* While the pages are set (epaper.js setPages): the pages not in view are
    laid out out of sight; a note says how far it is; the page list shows
    each page's number and name until its picture is drawn in. */
-.ep-setting .ep-scale:not(.ep-cur) { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.ep-setting .ep-scale:not(.ep-cur) { position: absolute; left: -200000px; top: 0; visibility: hidden; pointer-events: none; } /* far out of view: their photos wait until shown */
 .ep-setnote { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 5px 14px; border-radius: 14px; background: rgba(20, 30, 40, .78); color: #fff; font: 500 12.5px var(--ui); white-space: nowrap; pointer-events: none; }
+/* A page's picture in the page list has no text: its boxes show lines. */
+.ep-thumb-box .np-k-story, .ep-thumb-box .np-k-flow, .ep-thumb-box .np-k-brief { background-image: repeating-linear-gradient(180deg, #c3cbd3 0 6px, transparent 6px 16px); }
+.ep-thumb-box .np-k-story > .np-head, .ep-thumb-box .np-k-brief > .np-brief-head { background: #fff; }
 .ep-thumb-wait { background: #fff; outline: 1px solid #c9d2da; background-image: repeating-linear-gradient(180deg, #e9edf1 0 2px, transparent 2px 7px); background-size: 70% 100%; background-repeat: no-repeat; background-position: 15% 18px; }
 .ep-cookies { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .ep-cookies[hidden] { display: none; }
