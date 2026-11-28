@@ -21,6 +21,7 @@ type DSStory struct {
 	Path         string    `gorm:"size:120;index"` // the site's section: "news/bangladesh"
 	Desk         string    `gorm:"size:40;index"`  // one of the desks below
 	DeskSure     bool      // false: the desk was guessed from the story's words (the editor agent may move it)
+	DeskAI       string    `gorm:"size:40"` // the desk the AI night editor put it on (dseditor.go); it stands
 	Kicker       string    `gorm:"size:300"`
 	Title        string    `gorm:"size:600"`
 	Lede         string    `gorm:"type:text"` // the site's summary of the story (its description)
@@ -160,11 +161,21 @@ func exactPlace(w string) bool {
 // read before a rule changed follow it too.
 func reDesk(db *gorm.DB) {
 	var list []DSStory
-	db.Select("id", "path", "byline", "title", "lede", "desk", "desk_sure").Find(&list)
+	db.Select("id", "path", "byline", "title", "lede", "desk", "desk_sure", "desk_ai").Find(&list)
 	for _, s := range list {
+		if s.DeskAI != "" { // the AI editor's desk stands
+			continue
+		}
 		if d, sure := deskOf(s.Path, s.Byline, s.Title, s.Lede); d != s.Desk || sure != s.DeskSure {
 			db.Model(&DSStory{}).Where("id = ?", s.ID).Updates(map[string]any{"desk": d, "desk_sure": sure})
 		}
+	}
+}
+
+// keepEditor keeps, in a story read again, the desk the AI editor gave it.
+func keepEditor(s *DSStory, old DSStory) {
+	if s.DeskAI = old.DeskAI; s.DeskAI != "" {
+		s.Desk, s.DeskSure = s.DeskAI, true
 	}
 }
 

@@ -47,6 +47,27 @@ A computer that was off at midnight makes the edition as soon as it is on.
   continuation page ends on older stories (dated) or slightly larger type.
 - **No ads.** The site's ads, "Read more" cards and banners are left out.
 
+## The AI night editor
+
+When the edition is laid out, an AI editor (the portal's AI gateway:
+Gemini, then Groq, Cohere, Cloudflare, whichever answers) does three things
+an editor does:
+
+1. **Desks.** A story whose desk the rules only guessed (city, district,
+   national or world, from its words) is put on its desk.
+2. **Front and back pages.** From the day's 36 most counted stories it
+   chooses the front page, the lead first, and the back page.
+3. **A last read.** It reads the laid-out pages and notes what an editor
+   would fix: the same news twice, a story on the wrong page, what is not
+   news. The notes do not change the edition.
+
+Its work is kept (`ds_editor_notes`), so laying the edition out again asks
+it nothing. With no answer from the AI the edition is laid out by the rules
+alone. It is a few calls a night. `DS_AI_EDITOR=false` turns it off.
+
+Its notes are at `http://localhost:8081/epaper/editor` (this computer only;
+also in the e-paper's menu).
+
 ## Checking an edition
 
 Each layout rule change bumps `dsEditionLayout` (internal/english/dsedition.go),
@@ -85,6 +106,7 @@ requests; after eight wrong passwords an email waits 15 minutes.
 | `internal/english/dsfetch.go` | reading the site |
 | `internal/english/dsrank.go` | the home page's order |
 | `internal/english/dsedition.go` | laying out the edition |
+| `internal/english/dseditor.go` | the AI night editor |
 | `internal/english/site.go` | drawing the pages (`dsContinue`, `dsPhotos`) |
 | `internal/english/readers.go` | the sign-in panel, accounts, plans |
 | `web/en/templates/en_epaper_account.html`, `web/en/static/account.css` | the panel's pages |

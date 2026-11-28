@@ -158,6 +158,7 @@ func (f *dsFetcher) refreshLocked(ctx context.Context, since time.Time) (int, er
 		s, err := f.story(ctx, dsEntry{URL: old.URL, Title: old.Title, Published: old.PublishedAt})
 		if err == nil && s.Chars > 0 {
 			s.ID, s.CreatedAt = old.ID, old.CreatedAt
+			keepEditor(&s, old)
 			if f.db.Save(&s).Error == nil {
 				n++
 			}
@@ -344,6 +345,7 @@ func (f *dsFetcher) rereadOld(ctx context.Context, n int) (int, error) {
 			f.db.Model(&DSStory{}).Where("id = ?", old.ID).Update("rules", dsReadRules)
 		} else {
 			s.ID, s.CreatedAt = old.ID, old.CreatedAt
+			keepEditor(&s, old)
 			if f.db.Save(&s).Error == nil {
 				done++
 			}

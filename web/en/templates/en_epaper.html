@@ -190,6 +190,7 @@
     <li><a href="https://www.thedailystar.net/contact-us/" target="_blank" rel="noopener">CONTACT US</a></li>
     <li><a href="/epaper/faq">FAQs</a></li>
     {{ if .Reader }}<li><a href="/epaper/login">MY ACCOUNT</a></li>{{ else }}<li><a href="/epaper/login">SIGN IN</a></li>{{ end }}
+    {{ if and .DS .InDesign }}<li><a href="/epaper/editor">AI EDITOR'S NOTES</a></li>{{ end }}
   </ul>
   {{ with .Reader }}
   <div class="ep-nav-acc">
@@ -304,7 +305,7 @@
      columns, "SEE PAGE 2 COL 4" when it goes on), a news photo with its
      caption, the IN BRIEF column, a quote, or a story's rest ("FROM PAGE 1"). */}}
 {{ define "ep_box" }}
-<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}"{{ if eq .Kind "flow" }} data-flow-group="{{ .FlowGroup }}"{{ else }} data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}"{{ end }} data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL }} data-img="{{ .Story.ImageURL }}" data-credit="{{ photoCredit .Story }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
+<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}"{{ if eq .Kind "flow" }} data-flow-group="{{ .FlowGroup }}"{{ else }} data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}"{{ end }} data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL (not .PhotoElsewhere) }} data-img="{{ .Story.ImageURL }}" data-credit="{{ photoCredit .Story }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
   {{ if eq .Kind "story" }}
   {{ $a := .Story }}{{ if $a.ImageURL }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ $a.ImageURL }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>{{ photoCredit $a }}</figcaption></figure>{{ end }}{{ end }}
   <header class="np-head">

@@ -167,6 +167,13 @@ func TestAccountPagesDraw(t *testing.T) {
 		{"en_ep_reset.html", base(map[string]any{"Reset": strings.Repeat("b", 64)}), []string{"Set a new password", strings.Repeat("b", 64)}},
 		{"en_ep_subscribe.html", base(map[string]any{"Reader": r, "Plan": &p, "Payment": "test", "From": now, "To": now.AddDate(0, 0, 90)}),
 			[]string{"3 Months Access", "350", "26 February 2027", "Test payment", "Pay 350"}},
+		{"en_ep_editor.html", base(map[string]any{"Dates": []string{"2026-11-28"},
+			"Note":   DSEditorNote{Date: "2026-11-28", Model: "gemini/x", Reviewed: true, UpdatedAt: now},
+			"Front":  []struct{ Title, URL, Desk, From string }{{"Lead story", "https://www.thedailystar.net/a", "national", ""}},
+			"Moved":  []struct{ Title, URL, Desk, From string }{{"Mosquito menace", "https://www.thedailystar.net/b", "city", "national"}},
+			"Issues": []dsIssue{{Page: 4, Story: "Fire twice", Kind: "duplicate", Note: "same fire"}}}),
+			[]string{"AI editor's notes", "28 Nov 2026", "gemini/x", "LEAD", "Lead story", "national → city", "page 4", "same fire"}},
+		{"en_ep_editor.html", base(map[string]any{}), []string{"No notes yet"}},
 	} {
 		var b bytes.Buffer
 		if err := tpl(t).ExecuteTemplate(&b, c.name, c.data); err != nil {

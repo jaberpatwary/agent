@@ -27,7 +27,7 @@ import (
 
 // dsEditionLayout is the version of these rules: an edition made by older
 // ones is laid out again.
-const dsEditionLayout = 7
+const dsEditionLayout = 9
 
 // dsEditionsTable keeps the Daily Star editions, apart from the editions of
 // the copy's own (or the hosted site's) e-paper.
@@ -256,7 +256,31 @@ type dsBuilder struct {
 	photos []DSStory            // the day's stories with a photo, the most counted first
 }
 
+// takeIDs takes the stories of ids, in their order, at most n (those of the
+// day not placed yet).
+func (b *dsBuilder) takeIDs(ids []string, n int) []DSStory {
+	var out []DSStory
+	for _, id := range ids {
+		if len(out) >= n {
+			break
+		}
+		for d, list := range b.byDesk {
+			for i, s := range list {
+				if s.ID.String() == id {
+					out = append(out, s)
+					b.byDesk[d] = append(list[:i:i], list[i+1:]...)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
 func (b *dsBuilder) take(desks []string, n int) []DSStory {
+	if n <= 0 {
+		return nil
+	}
 	var cands []DSStory
 	for _, d := range desks {
 		cands = append(cands, b.byDesk[d]...)
@@ -598,7 +622,7 @@ func dsMeasure(date string, pages []EditionPage, byID map[string]Article) ([]dsF
 
 // layoutDSEdition lays out the edition of day from its stories (the day
 // before's), the desks' older stories and the home page's ranks.
-func layoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time.Time) []EditionPage {
+func layoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time.Time, picks dsPicks) []EditionPage {
 	b := &dsBuilder{plans: newDSPlans(day), byDesk: map[string][]DSStory{}, older: map[string][]DSStory{}}
 	byID := map[string]Article{}
 	for _, s := range stories {
@@ -636,13 +660,18 @@ func layoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 
 	// The front page: the day's top stories, the lead first; the back page:
 	// the next.
+	// The AI editor's choice first (dseditor.go), the rest by the home page.
 	var front, back []EditionPage
 	if fp := first("FRONT"); len(fp) > 0 {
-		top := b.take([]string{deskNational, deskCity, deskDistrict, deskBusiness, deskWorld}, fp[0].page.capacity())
+		cp := fp[0].page.capacity()
+		top := b.takeIDs(picks.Front, cp)
+		top = append(top, b.take([]string{deskNational, deskCity, deskDistrict, deskBusiness, deskWorld}, cp-len(top))...)
 		front = append(front, dsPage("front", "", fp[0], top))
 	}
 	if bp := first("BACK"); len(bp) > 0 {
-		top := b.take([]string{deskNational, deskCity, deskDistrict, deskWorld, deskTech}, bp[0].page.capacity())
+		cp := bp[0].page.capacity()
+		top := b.takeIDs(picks.Back, cp)
+		top = append(top, b.take([]string{deskNational, deskCity, deskDistrict, deskWorld, deskTech}, cp-len(top))...)
 		back = append(back, dsPage("back", "", bp[0], top))
 	}
 	// Each desk's pages, in the paper's order; a desk no page of the papers
@@ -942,7 +971,7 @@ func dsClean(p printPage) printPage {
 // Star's latest plans of the weekday. When the Star's own plans of the day
 // come (in the small hours, epbeta) it is laid out again on them. An edition
 // missing (the computer was off at midnight) is made as soon as it is on.
-func startDSEditions(db *gorm.DB, f *dsFetcher) {
+func startDSEditions(db *gorm.DB, f *dsFetcher, editor *dsEditor) {
 	plans := newPlanFetcher()
 	refreshed := map[string]bool{}
 	go func() {
@@ -962,7 +991,7 @@ func startDSEditions(db *gorm.DB, f *dsFetcher) {
 			}
 			if why := dsEditionDue(db, date); why != "" {
 				f.readNew(ctx)
-				if n, err := buildDSEdition(db, now); err != nil {
+				if n, err := buildDSEdition(ctx, db, now, editor); err != nil {
 					log.Printf("[ds] edition %s (%s): %v", date, why, err)
 				} else {
 					log.Printf("[ds] edition %s laid out (%s): %d pages", date, why, n)
@@ -992,8 +1021,10 @@ func dsEditionDue(db *gorm.DB, date string) string {
 }
 
 // buildDSEdition lays out the edition of day (Dhaka) from the stories the
-// site published the day before, and keeps it.
-func buildDSEdition(db *gorm.DB, day time.Time) (int, error) {
+// site published the day before, and keeps it; the AI editor (when there is
+// one) sets the stories' unsure desks and chooses the front and back pages
+// first, and reads the edition after.
+func buildDSEdition(ctx context.Context, db *gorm.DB, day time.Time, editor *dsEditor) (int, error) {
 	midnight := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, dhaka)
 	var stories []DSStory
 	db.Where("published_at >= ? AND published_at < ? AND chars > 0 AND desk <> ?", midnight.AddDate(0, 0, -1), midnight, deskVideo).
@@ -1014,7 +1045,13 @@ func buildDSEdition(db *gorm.DB, day time.Time) (int, error) {
 	for _, r := range rl {
 		ranks[r.URL] = r
 	}
-	pages := layoutDSEdition(stories, older, ranks, day)
+	date := midnight.Format("2006-01-02")
+	var picks dsPicks
+	if editor != nil {
+		nf, nb := dsFrontBack(day)
+		picks = editor.prepare(ctx, date, stories, ranks, nf, nb)
+	}
+	pages := layoutDSEdition(stories, older, ranks, day, picks)
 	if len(pages) == 0 {
 		return 0, errors.New("no pages")
 	}
@@ -1022,7 +1059,23 @@ func buildDSEdition(db *gorm.DB, day time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	ed := Edition{Date: midnight.Format("2006-01-02"), Pages: string(raw), Layout: dsEditionLayout, CreatedAt: time.Now()}
+	ed := Edition{Date: date, Pages: string(raw), Layout: dsEditionLayout, CreatedAt: time.Now()}
 	err = db.Table(dsEditionsTable).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "date"}}, DoUpdates: clause.AssignmentColumns([]string{"pages", "layout"})}).Create(&ed).Error
+	if err == nil && editor != nil {
+		editor.check(ctx, date, pages, stories, older)
+	}
 	return len(pages), err
+}
+
+// dsFrontBack is how many stories the front and back pages of day take.
+func dsFrontBack(day time.Time) (int, int) {
+	p := newDSPlans(day)
+	nf, nb := 0, 0
+	if fp := p.titled("Dhaka Edition", "FRONT"); len(fp) > 0 {
+		nf = fp[0].page.capacity()
+	}
+	if bp := p.titled("Dhaka Edition", "BACK"); len(bp) > 0 {
+		nb = bp[0].page.capacity()
+	}
+	return nf, nb
 }

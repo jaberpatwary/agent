@@ -278,6 +278,9 @@ type drawnBox struct {
 	// group whose pages it continues.
 	Flow      []flowItem
 	FlowGroup string
+	// A story box whose story's photo a news photo box of the page shows:
+	// the box is not given the photo again.
+	PhotoElsewhere bool
 }
 
 // flowItem is a story begun on an earlier page whose rest a continuation

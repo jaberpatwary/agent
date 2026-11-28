@@ -12,7 +12,7 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <title>{{ . }} | The Daily Star ePaper</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/en/static/account.css?v=1">
+  <link rel="stylesheet" href="/en/static/account.css?v=2">
 </head>
 {{ end }}
 
@@ -236,6 +236,39 @@
     <label class="acc-check"><input type="checkbox" data-show> Show Password</label>
     <button type="submit" class="acc-btn acc-btn-wide" data-wait="Saving…">Save the new password</button>
   </form>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* The AI night editor's notes on an edition (dseditor.go), this computer
+     only. */}}
+{{ define "en_ep_editor.html" }}{{ template "acc_head" "AI editor's notes" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row">
+  <h1 class="acc-title">AI editor's notes</h1>
+  {{ with .Dates }}<nav class="acc-dates" aria-label="Editions">{{ range . }}<a href="/epaper/editor?date={{ . }}">{{ dayLabel . }}</a>{{ end }}</nav>{{ end }}
+  {{ with .Note }}
+  <p class="acc-lead">The edition of <b>{{ dayLabel .Date }}</b>, read by <b>{{ if .Model }}{{ .Model }}{{ else }}no AI{{ end }}</b> on {{ .UpdatedAt.Format "2 Jan 2006, 15:04" }}.</p>
+  <div class="acc-ed-grid">
+    <section class="acc-card">
+      <h2 class="acc-tab">Front page</h2>
+      {{ with $.Front }}<ol class="acc-ed-list">{{ range $i, $r := . }}<li>{{ if eq $i 0 }}<b class="acc-ed-lead">LEAD</b> {{ end }}<a href="{{ $r.URL }}" target="_blank" rel="noopener">{{ $r.Title }}</a> <span class="acc-ed-desk">{{ $r.Desk }}</span></li>{{ end }}</ol>{{ else }}<p class="acc-status">Chosen by the home page's order (the AI gave no answer).</p>{{ end }}
+      <h2 class="acc-tab">Back page</h2>
+      {{ with $.Back }}<ol class="acc-ed-list">{{ range . }}<li><a href="{{ .URL }}" target="_blank" rel="noopener">{{ .Title }}</a> <span class="acc-ed-desk">{{ .Desk }}</span></li>{{ end }}</ol>{{ else }}<p class="acc-status">Chosen by the home page's order.</p>{{ end }}
+    </section>
+    <section class="acc-card">
+      <h2 class="acc-tab">Stories put on another desk</h2>
+      {{ with $.Moved }}<ul class="acc-ed-list">{{ range . }}<li><a href="{{ .URL }}" target="_blank" rel="noopener">{{ .Title }}</a> <span class="acc-ed-desk">{{ .From }} → {{ .Desk }}</span></li>{{ end }}</ul>{{ else }}<p class="acc-status">None: the AI kept the desks the rules gave.</p>{{ end }}
+      <h2 class="acc-tab">Problems found</h2>
+      {{ if .Reviewed }}{{ with $.Issues }}<ul class="acc-ed-list">{{ range . }}<li><span class="acc-ed-kind acc-ed-{{ .Kind }}">{{ .Kind }}</span> {{ if .Page }}page {{ .Page }}: {{ end }}{{ with .Story }}<b>{{ . }}</b> — {{ end }}{{ .Note }}</li>{{ end }}</ul>{{ else }}<p class="acc-status acc-status-on">None found.</p>{{ end }}{{ else }}<p class="acc-status">The edition has not been read yet.</p>{{ end }}
+    </section>
+  </div>
+  {{ else }}
+  <p class="acc-lead">No notes yet: the AI editor works when an edition is laid out, at midnight.</p>
+  {{ end }}
 </main>
 {{ template "acc_foot" . }}
 </body>

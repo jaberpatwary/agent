@@ -71,7 +71,7 @@ func TestLayoutDSEdition(t *testing.T) {
 		n++
 		older = append(older, dsTestStory(n, desk, day.AddDate(0, 0, -3).Add(time.Duration(n)*time.Minute), 2500, true))
 	}
-	pages := layoutDSEdition(stories, older, ranks, day)
+	pages := layoutDSEdition(stories, older, ranks, day, dsPicks{})
 
 	day1 := map[string]bool{}
 	for _, s := range stories {

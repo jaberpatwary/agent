@@ -90,7 +90,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 	// local copy only.
 	dsEpaper := strings.EqualFold(os.Getenv("DS_EPAPER"), "true")
 	if dsEpaper {
-		if err := db.AutoMigrate(&DSStory{}, &DSRank{}); err != nil {
+		if err := db.AutoMigrate(&DSStory{}, &DSRank{}, &DSEditorNote{}); err != nil {
 			return fmt.Errorf("english: migrate ds_stories: %w", err)
 		}
 		if err := db.Table(dsEditionsTable).AutoMigrate(&Edition{}); err != nil {
@@ -108,7 +108,12 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 	s := &site{db: db, tpl: tpl, ds: dsEpaper, acc: newAccounts(db)}
 	s.routes(r)
 	if dsEpaper {
-		startDSEditions(db, startDSFetcher(db))
+		// The AI night editor (dseditor.go), unless DS_AI_EDITOR=false.
+		var editor *dsEditor
+		if !strings.EqualFold(os.Getenv("DS_AI_EDITOR"), "false") {
+			editor = &dsEditor{db: db, ai: ai.NewGateway(cfg)}
+		}
+		startDSEditions(db, startDSFetcher(db), editor)
 	}
 
 	// A local copy can show the hosted site's e-paper (see mirror.go); the
@@ -172,6 +177,7 @@ func (s *site) routes(r *gin.Engine) {
 	r.POST("/epaper/subscribe", s.subscribePost)
 	r.GET("/epaper/auth/:provider", s.oauthStart)
 	r.GET("/epaper/auth/:provider/callback", s.oauthCallback)
+	r.GET("/epaper/editor", s.editorNotes) // the AI night editor's notes (dseditor.go), this computer only
 }
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {
@@ -670,6 +676,16 @@ func dsPhotos(d *drawnPage) {
 		if b.Kind != "photo" || !b.Has {
 			continue
 		}
+		// One photograph over the plan's strip of them (the paper's three
+		// pictures of one event), not one photo three times.
+		if len(b.Pics) > 1 {
+			x0, y0, x1, y1 := b.Pics[0][0], b.Pics[0][1], b.Pics[0][0]+b.Pics[0][2], b.Pics[0][1]+b.Pics[0][3]
+			for _, q := range b.Pics[1:] {
+				x0, y0 = min(x0, q[0]), min(y0, q[1])
+				x1, y1 = max(x1, q[0]+q[2]), max(y1, q[1]+q[3])
+			}
+			b.Pics = [][4]int{{x0, y0, x1 - x0, y1 - y0}}
+		}
 		own := b.Story
 		for len(unseen) > 0 && shown[unseen[0].ID.String()] {
 			unseen = unseen[1:]
@@ -677,6 +693,11 @@ func dsPhotos(d *drawnPage) {
 		if len(unseen) > 0 {
 			b.Story, unseen = unseen[0], unseen[1:]
 			shown[b.Story.ID.String()] = true
+			for j := range d.Boxes { // its own box is not given the photo again
+				if d.Boxes[j].Kind == "story" && d.Boxes[j].Has && d.Boxes[j].Story.ID == b.Story.ID {
+					d.Boxes[j].PhotoElsewhere = true
+				}
+			}
 			d.Spares = append(d.Spares, own)
 			continue
 		}

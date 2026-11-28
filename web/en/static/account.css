@@ -100,6 +100,23 @@ body.acc { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .acc-order-price { margin-bottom: 10px !important; }
 .acc-test { padding: 9px 12px; border-radius: 6px; background: #fff7e0; border: 1px solid #f0d48a; color: #6b4e00; font-size: 13px; }
 
+/* The AI editor's notes. */
+.acc-dates { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.acc-dates a { padding: 3px 10px; border: 1px solid var(--navy); border-radius: 14px; background: #fff; font-size: 12.5px; text-decoration: none; }
+.acc-ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.acc-ed-grid .acc-tab { margin-top: 4px; }
+.acc-ed-grid .acc-tab ~ .acc-tab { margin-top: 18px; }
+.acc-ed-list { margin: 0; padding-left: 20px; }
+.acc-ed-list li { margin: 0 0 8px; }
+.acc-ed-list a { color: var(--ink); text-decoration: none; }
+.acc-ed-list a:hover { color: var(--navy); text-decoration: underline; }
+.acc-ed-lead { color: var(--red); font-size: 12px; letter-spacing: .04em; }
+.acc-ed-desk { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.acc-ed-kind { display: inline-block; padding: 0 7px; border-radius: 10px; background: #eef2f4; color: var(--navy); font-size: 12px; font-weight: 600; }
+.acc-ed-duplicate { background: #fdecea; color: #8a1c10; }
+.acc-ed-wrong-page { background: #fff7e0; color: #6b4e00; }
+@media (max-width: 760px) { .acc-ed-grid { grid-template-columns: 1fr; } }
+
 /* The footer. */
 .acc-foot { border-top: 1px solid #cfd6d9; background: #fff; }
 .acc-foot .acc-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding-top: 16px; padding-bottom: 16px; font-size: 12.5px; color: var(--muted); }
