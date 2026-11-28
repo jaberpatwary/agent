@@ -7,7 +7,7 @@
   <title>Daily Star ePaper, English News Paper, Today Newspaper, Online News Epaper</title>
   <meta name="description" content="Daily Star ePaper: English Newspaper provide all latest news from Bangladesh. Current headlines, breaking news on business, sports, world and entertainment with exclusive Opinions and Editorials.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Roboto+Serif:opsz,wdth,wght@8..144,75..100,400..700&display=swap">
-  <link rel="stylesheet" href="/en/static/epaper.css?v=49">
+  <link rel="stylesheet" href="/en/static/epaper.css?v=51">
 </head>
 <body class="ep{{ if eq .View 2 }} ep-clipview{{ end }}">
 
@@ -148,9 +148,9 @@
     <h2{{ if gt (len .Title) 70 }} class="ep-head-s"{{ else if gt (len .Title) 45 }} class="ep-head-m"{{ end }}>{{ .Title }}</h2>
     {{ if .Rewritten }}{{ if .Summary }}<p class="ep-intro{{ if gt (len .Summary) 70 }} ep-intro-long{{ end }}">{{ .Summary }}</p>{{ end }}{{ end }}
     {{ if .ImageURL }}<figure><img src="{{ epImg .ImageURL 1000 }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>{{ if .FromDS }}{{ .PhotoCaption }}{{ else }}Photo: Collected{{ end }}</figcaption></figure>{{ end }}
-    {{ if .FromDS }}{{ if .Byline }}<p class="ep-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ else }}<p class="ep-byline">Online Desk</p>{{ end }}
+    <div class="ep-cols">{{ if .FromDS }}{{ if .Byline }}<p class="ep-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ else }}<p class="ep-byline">Online Desk</p>{{ end }}
     {{ if .Dated }}<p class="ep-dated">{{ .Dated }}</p>{{ end }}
-    <div class="ep-text">{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML (smallPhotos .Content) }}{{ end }}</div>
+    <div class="ep-text">{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML (smallPhotos .Content) }}{{ end }}</div></div>
     {{ if .FromDS }}<p class="ep-source">Source: <a href="{{ .SourceURL }}" target="_blank" rel="noopener">The Daily Star</a></p>{{ else }}<p class="ep-source">Source: <a href="{{ .SourceURL }}" target="_blank" rel="noopener nofollow">{{ .SourceName }}</a> · <a href="/en/article/{{ .ID }}">Read on thedailystar.net</a></p>{{ end }}
   </template>
   {{ end }}{{ end }}

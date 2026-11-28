@@ -161,6 +161,20 @@ body.ep-sticky .ep-clip-tools { top: 70px; }
 .ep-read .ep-text p { margin: 0; }
 .ep-read .ep-text p + p { text-indent: 1.35em; }
 .ep-read .ep-source { font: 14px var(--ui); letter-spacing: 0; color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; margin-top: 22px; }
+/* The story's byline and text in columns side by side, as the Star's own
+   e-paper sets them in its Text View: as many as the width holds (two
+   beside the page, more in a wider view, one on a phone), justified; the
+   headline, deck and photo above, across. */
+.ep-read { max-width: none; }
+.ep-read > h2, .ep-read > .ep-intro, .ep-read > figure, .ep-read > .ep-kicker { max-width: calc(var(--px) * 34); }
+.ep-read .ep-cols { columns: calc(var(--px) * 11.4) 3; column-gap: calc(var(--px) * 1.25); column-fill: balance; font-size: calc(var(--px) * .88); line-height: 1.22; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.ep-read .ep-cols p { orphans: 2; widows: 2; }
+.ep-read h2 + .ep-cols, .ep-read .ep-intro + .ep-cols { margin-top: 18px; }
+.ep-read .ep-cols .ep-byline, .ep-read .ep-cols .ep-dated { break-after: avoid; text-align: left; }
+.ep-read .ep-cols .ep-byline { font-size: calc(var(--px) * .95); margin-bottom: .7em; }
+.ep-read .ep-text h2, .ep-read .ep-text h3, .ep-read .ep-text h4 { font: 400 1em/1.22 Literata, "Times New Roman", Tinos, serif; text-transform: uppercase; text-align: left; margin: .5em 0 .15em; break-after: avoid; }
+.ep-read .ep-text figure { break-inside: avoid; margin: .4em 0 .8em; }
+.ep-read .ep-text blockquote { margin: .4em 0 .6em; padding-left: .8em; border-left: 3px solid #111; font-style: italic; }
 .ep-read hr { border: 0; border-top: 2px solid #222; margin: 28px 0 18px; }
 .ep-pop-body .ep-read { margin: 0 auto; }
 
