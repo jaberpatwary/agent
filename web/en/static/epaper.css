@@ -339,6 +339,12 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 .ep-nav ul { list-style: none; margin: 0; padding: 0; }
 .ep-nav li a { display: block; padding: 13px 18px; border-bottom: 1px solid #eee; color: #222; text-decoration: none; font: 500 14px var(--ui); letter-spacing: .02em; }
 .ep-nav li a:hover { background: #f2f6fd; color: var(--blue); }
+/* The reader signed in (the e-paper's sign-in panel, readers.go). */
+.ep-nav-acc { margin-top: auto; padding: 14px 18px 18px; border-top: 1px solid var(--line); font: 13px var(--ui); color: #333; }
+.ep-nav-who { margin: 0 0 3px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-nav-sub { margin: 0 0 10px; color: #2e7d32; font-size: 12px; }
+.ep-nav-acc button { width: 100%; padding: 9px 0; border: 1px solid #034f75; border-radius: 4px; background: #fff; color: #034f75; font: 600 13px var(--ui); letter-spacing: .03em; cursor: pointer; }
+.ep-nav-acc button:hover { background: #034f75; color: #fff; }
 
 /* Most Popular Article */
 .ep-popular h2 { font: 700 24px "Times New Roman", Times, serif; margin: 0 0 14px; }

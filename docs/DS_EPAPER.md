@@ -58,6 +58,25 @@ story of the day once, every desk with a page, continuation pages present.
 The e-paper itself can be checked in a browser: `window.EPerrors` stays
 empty when every story is set whole.
 
+## Sign-in panel
+
+The e-paper opens with The Daily Star's sign-in panel (`/epaper/login`):
+the readers' notice, the four plans (150, 350, 600 and 800 taka), sign in,
+create an account, forgotten password. With `EPAPER_PAYWALL=true` (the
+default here) the e-paper is shown only to a reader signed in with a
+subscription; `EPAPER_PAYWALL=false` in `.env` opens it to all.
+
+| Setting (`.env`) | What |
+|---|---|
+| `EPAPER_PAYMENT=test` | this copy has no payment gateway: a plan is taken by a test payment, no money taken |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Login with Google" (address back: `http://localhost:8081/epaper/auth/google/callback`) |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | "Login with Facebook" (address back: `.../epaper/auth/facebook/callback`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | the email that sends a forgotten password's link; without it the link is written in the app's log (`docker compose logs app`) |
+
+Passwords are kept as bcrypt hashes; "Remember Me" keeps a reader signed in
+for 30 days, else for the day. Every form carries a token against forged
+requests; after eight wrong passwords an email waits 15 minutes.
+
 ## Code
 
 | File | What |
@@ -67,4 +86,6 @@ empty when every story is set whole.
 | `internal/english/dsrank.go` | the home page's order |
 | `internal/english/dsedition.go` | laying out the edition |
 | `internal/english/site.go` | drawing the pages (`dsContinue`, `dsPhotos`) |
+| `internal/english/readers.go` | the sign-in panel, accounts, plans |
+| `web/en/templates/en_epaper_account.html`, `web/en/static/account.css` | the panel's pages |
 | `web/en/static/epaper.js` | setting the text, the continuation pages |

@@ -31,7 +31,8 @@ var TemplateDir = "web/en/templates"
 type site struct {
 	db  *gorm.DB
 	tpl *template.Template
-	ds  bool // the e-paper is the Daily Star edition (DS_EPAPER, dsedition.go)
+	ds  bool      // the e-paper is the Daily Star edition (DS_EPAPER, dsedition.go)
+	acc *accounts // the e-paper's readers (readers.go)
 }
 
 // editions is the e-paper's editions table: the Daily Star edition's, or the
@@ -96,12 +97,15 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 			return fmt.Errorf("english: migrate %s: %w", dsEditionsTable, err)
 		}
 	}
+	if err := db.AutoMigrate(&Reader{}, &ReaderSession{}, &Subscription{}, &ResetToken{}); err != nil {
+		return fmt.Errorf("english: migrate readers: %w", err)
+	}
 	loadPrintPlans(db)
 	tpl, err := template.New("").Funcs(funcs()).ParseGlob(TemplateDir + "/*.html")
 	if err != nil {
 		return fmt.Errorf("english: templates: %w", err)
 	}
-	s := &site{db: db, tpl: tpl, ds: dsEpaper}
+	s := &site{db: db, tpl: tpl, ds: dsEpaper, acc: newAccounts(db)}
 	s.routes(r)
 	if dsEpaper {
 		startDSEditions(db, startDSFetcher(db))
@@ -154,6 +158,20 @@ func (s *site) routes(r *gin.Engine) {
 	r.GET("/epaper/popular", s.epaperPopular)
 	r.GET("/epaper/export", s.epaperExport)
 	r.POST("/epaper/read/:id", s.epaperRead)
+	// The readers' panel (readers.go).
+	r.GET("/epaper/login", s.signInPage)
+	r.POST("/epaper/login", s.signInPost)
+	r.POST("/epaper/logout", s.signOutPost)
+	r.GET("/epaper/register", s.signUpPage)
+	r.POST("/epaper/register", s.signUpPost)
+	r.GET("/epaper/forgot", s.forgotPage)
+	r.POST("/epaper/forgot", s.forgotPost)
+	r.GET("/epaper/reset", s.resetPage)
+	r.POST("/epaper/reset", s.resetPost)
+	r.GET("/epaper/subscribe", s.subscribePage)
+	r.POST("/epaper/subscribe", s.subscribePost)
+	r.GET("/epaper/auth/:provider", s.oauthStart)
+	r.GET("/epaper/auth/:provider/callback", s.oauthCallback)
 }
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {
@@ -316,22 +334,40 @@ func epaperURL(date string, page, view int) string {
 }
 
 func (s *site) epaperHome(c *gin.Context) {
+	if !s.allowed(c, true) {
+		return
+	}
 	ed, _, err := editionFor(s.editions(), "")
 	if err != nil {
-		s.render(c, http.StatusOK, "en_epaper.html", map[string]any{"NoEdition": true, "View": 1, "Page": 1})
+		s.render(c, http.StatusOK, "en_epaper.html", s.withReader(c, map[string]any{"NoEdition": true, "View": 1, "Page": 1}))
 		return
 	}
 	c.Redirect(http.StatusFound, epaperURL(ed.Date, 1, 2))
 }
 
+// withReader adds the reader signed in (and the form token, to sign out)
+// to an e-paper page's data.
+func (s *site) withReader(c *gin.Context, data map[string]any) map[string]any {
+	if r := s.acc.reader(c); r != nil {
+		data["Reader"], data["Token"] = r, s.acc.csrf(c)
+		if u := s.acc.paidUntil(r); !u.IsZero() {
+			data["Until"] = u.In(dhaka)
+		}
+	}
+	return data
+}
+
 func (s *site) epaper(c *gin.Context) {
+	if !s.allowed(c, true) {
+		return
+	}
 	date := ""
 	if t, err := time.Parse("02/01/2006", c.Query("edate")); err == nil {
 		date = t.Format("2006-01-02")
 	}
 	ed, pages, err := editionFor(s.editions(), date)
 	if err != nil {
-		s.render(c, http.StatusOK, "en_epaper.html", map[string]any{"NoEdition": true, "View": 1, "Page": 1})
+		s.render(c, http.StatusOK, "en_epaper.html", s.withReader(c, map[string]any{"NoEdition": true, "View": 1, "Page": 1}))
 		return
 	}
 	if date != "" && ed.Date != date {
@@ -357,13 +393,13 @@ func (s *site) epaper(c *gin.Context) {
 	var dates []string
 	s.editions().Order("date desc").Limit(366).Pluck("date", &dates)
 	day, _ := time.ParseInLocation("2006-01-02", ed.Date, dhaka)
-	s.render(c, http.StatusOK, "en_epaper.html", map[string]any{
+	s.render(c, http.StatusOK, "en_epaper.html", s.withReader(c, map[string]any{
 		"Date": ed.Date, "Day": day, "Pages": drawn, "Groups": groups, "Page": pg, "View": view, "Dates": dates,
 		"PrevDate": neighbour(dates, ed.Date, 1), "NextDate": neighbour(dates, ed.Date, -1),
 		"MinDate": last(dates), "MaxDate": first(dates), "AID": c.Query("aid"),
 		"Ticker": s.tickerOf(), "BanglaDate": banglaDate(day), "PageCount": main,
 		"InDesign": onThisComputer(c.Request), "DS": s.ds,
-	})
+	}))
 }
 
 // narrowNBSP turns the narrow no-break space some rewrites put inside a name
@@ -706,6 +742,9 @@ type pageGroup struct {
 // epaperRead counts one opening of an e-paper story (the reader's browser
 // sends it when a story is opened), for "Most Popular Article".
 func (s *site) epaperRead(c *gin.Context) {
+	if !s.allowed(c, false) {
+		return
+	}
 	id, err := uuid.Parse(c.Param("id"))
 	date := c.Query("date")
 	if _, derr := time.Parse("2006-01-02", date); err != nil || derr != nil {
@@ -730,6 +769,9 @@ func (s *site) epaperRead(c *gin.Context) {
 // epaperPopular lists a day's most opened e-paper stories (then the order
 // they were printed in, while few have been read).
 func (s *site) epaperPopular(c *gin.Context) {
+	if !s.allowed(c, false) {
+		return
+	}
 	if !s.ds && popularFromMirror(c) { // a copy shows the hosted site's list
 		return
 	}

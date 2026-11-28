@@ -7,11 +7,11 @@
   <title>Daily Star ePaper, English News Paper, Today Newspaper, Online News Epaper</title>
   <meta name="description" content="Daily Star ePaper: English Newspaper provide all latest news from Bangladesh. Current headlines, breaking news on business, sports, world and entertainment with exclusive Opinions and Editorials.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Roboto+Serif:opsz,wdth,wght@8..144,75..100,400..700&display=swap">
-  <link rel="stylesheet" href="/en/static/epaper.css?v=38">
+  <link rel="stylesheet" href="/en/static/epaper.css?v=39">
 </head>
 <body class="ep{{ if eq .View 2 }} ep-clipview{{ end }}">
 
-  {{ template "ep_sidenav" }}
+  {{ template "ep_sidenav" . }}
 
   {{/* Masthead */}}
   <header class="ep-mast">
@@ -189,7 +189,15 @@
     <li><a href="#" data-popular>MOST POPULAR ARTICLE</a></li>
     <li><a href="https://www.thedailystar.net/contact-us/" target="_blank" rel="noopener">CONTACT US</a></li>
     <li><a href="/epaper/faq">FAQs</a></li>
+    {{ if .Reader }}<li><a href="/epaper/login">MY ACCOUNT</a></li>{{ else }}<li><a href="/epaper/login">SIGN IN</a></li>{{ end }}
   </ul>
+  {{ with .Reader }}
+  <div class="ep-nav-acc">
+    <p class="ep-nav-who" title="{{ .Email }}">{{ if .Name }}{{ .Name }}{{ else }}{{ .Email }}{{ end }}</p>
+    {{ with $.Until }}<p class="ep-nav-sub">Subscribed until {{ .Format "2 January 2006" }}</p>{{ end }}
+    <form method="post" action="/epaper/logout"><input type="hidden" name="_token" value="{{ $.Token }}"><button type="submit">LOGOUT</button></form>
+  </div>
+  {{ end }}
 </nav>
 {{ end }}
 

@@ -1,0 +1,269 @@
+{{/* The e-paper's sign-in panel, as The Daily Star's e-paper opens
+     (profile.thedailystar.net): the header, the date bar, the readers'
+     notice, the plans and the sign-in form; and its account pages:
+     create an account, a forgotten password, a plan's page. readers.go */}}
+
+{{ define "acc_head" }}<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/en/static/favicon.ico">
+  <title>{{ . }} | The Daily Star ePaper</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/en/static/account.css?v=1">
+</head>
+{{ end }}
+
+{{ define "acc_header" }}
+<header class="acc-header">
+  <div class="acc-top">
+    <div class="acc-row">
+      <a href="/epaper/login" class="acc-logo"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+      {{ if .Reader }}
+      <form method="post" action="/epaper/logout" class="acc-top-form">
+        <span class="acc-top-who" title="{{ .Reader.Email }}">{{ if .Reader.Name }}{{ .Reader.Name }}{{ else }}{{ .Reader.Email }}{{ end }}</span>
+        <input type="hidden" name="_token" value="{{ .Token }}">
+        <button type="submit" class="acc-top-btn">Sign out</button>
+      </form>
+      {{ else }}
+      <a href="/epaper/register" class="acc-top-btn">Create account</a>
+      {{ end }}
+    </div>
+  </div>
+  <div class="acc-bar">
+    <div class="acc-row">
+      <p class="acc-date"><b>{{ upper (.Today.Format "Monday") }}</b>, {{ .Today.Format "January 2, 2006" }}</p>
+      <nav class="acc-bar-links" aria-label="Subscription">
+        <a href="/epaper/login#plans">SUBSCRIBE</a>
+        <a href="https://www.thedailystar.net/contact-us" target="_blank" rel="noopener">CONTACT US</a>
+      </nav>
+    </div>
+  </div>
+</header>
+{{ end }}
+
+{{ define "acc_alerts" }}
+{{ with .Err }}<div class="acc-alert acc-alert-err" role="alert">{{ . }}</div>{{ end }}
+{{ with .Msg }}<div class="acc-alert acc-alert-ok" role="status">{{ . }}</div>{{ end }}
+{{ end }}
+
+{{ define "acc_social" }}
+<div class="acc-social">
+  <a href="/epaper/auth/facebook{{ with .Next }}?next={{ . }}{{ end }}" class="acc-fb">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3c-2.8 0-4 1.7-4 4.3V10H7v4h3v7h4v-7h3l1-4h-4V8.6c0-.4.3-.6.6-.6z"/></svg>Login with Facebook</a>
+  <a href="/epaper/auth/google{{ with .Next }}?next={{ . }}{{ end }}" class="acc-google">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"/></svg>Login with Google</a>
+</div>
+{{ end }}
+
+{{ define "acc_foot" }}
+<footer class="acc-foot">
+  <div class="acc-row">
+    <nav aria-label="About">
+      <a href="https://www.thedailystar.net/privacy-policy" target="_blank" rel="noopener">PRIVACY POLICY</a>
+      <a href="https://www.thedailystar.net/about-us" target="_blank" rel="noopener">ABOUT US</a>
+      <a href="/epaper/faq">FAQs</a>
+    </nav>
+    <p>© {{ .Today.Year }} The Daily Star. All rights reserved.</p>
+  </div>
+</footer>
+<script>
+(function () {
+  // "Show password": the form's password fields shown as text while ticked.
+  document.querySelectorAll('[data-show]').forEach(function (box) {
+    box.addEventListener('change', function () {
+      box.form.querySelectorAll('input[data-pw]').forEach(function (i) { i.type = box.checked ? 'text' : 'password'; });
+    });
+  });
+  // A form is sent once: its button waits while the page is asked for.
+  document.querySelectorAll('form[data-once]').forEach(function (f) {
+    f.addEventListener('submit', function () {
+      var b = f.querySelector('button[type=submit]');
+      if (b) { b.disabled = true; b.dataset.label = b.textContent; b.textContent = b.dataset.wait || 'Please wait…'; }
+    });
+  });
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('form[data-once] button[type=submit]').forEach(function (b) {
+      if (b.dataset.label) { b.disabled = false; b.textContent = b.dataset.label; }
+    });
+  });
+})();
+</script>
+{{ end }}
+
+{{/* The panel the e-paper opens with. */}}
+{{ define "en_ep_login.html" }}{{ template "acc_head" "ePaper" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row">
+  <section class="acc-notice" aria-label="Notice">
+    <p>Dear Readers,<br>
+    After a decade of delivering high-quality news in our e-paper free of charge, we are going behind a paywall. In today's rapidly changing media landscape, sustainable revenue models are crucial. Your subscription helps us invest in talented journalists, in-depth investigations, innovative storytelling, and ensures that we can continue to serve our community for years to come. Our website <a href="https://www.thedailystar.net" target="_blank" rel="noopener">www.thedailystar.net</a> remains free.</p>
+    <p>For questions or complaints, please contact us at <b><a href="tel:+8802222246765">+8802222246765</a>, <a href="tel:+880248119354">+880248119354</a></b> or email us at <b><a href="mailto:helpme@thedailystar.net">helpme@thedailystar.net</a></b>. Thank you for considering a subscription to our e-paper.</p>
+    <p>Sincerely,<br>The Daily Star Team</p>
+  </section>
+
+  <div class="acc-grid">
+    <section class="acc-plans" id="plans" aria-labelledby="plans-head">
+      <h2 id="plans-head" class="acc-tab">Today's ePaper</h2>
+      <div class="acc-plan-list">
+        {{ range .Plans }}
+        <div class="acc-plan">
+          <p class="acc-plan-name"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.1 2.1 4.3-4.5"/></svg>{{ .Name }}</p>
+          <p class="acc-plan-price"><span class="acc-plan-tk">{{ .Taka }}</span><span class="acc-taka" aria-label="taka">৳</span></p>
+          <p class="acc-plan-days">for {{ .Days }} days</p>
+          <a class="acc-btn acc-plan-btn" href="/epaper/subscribe?plan={{ .ID }}">SUBSCRIBE HERE</a>
+        </div>
+        {{ end }}
+      </div>
+    </section>
+
+    <section class="acc-side" aria-label="Sign in">
+      {{ template "acc_alerts" . }}
+      {{ if .Reader }}
+      <div class="acc-card">
+        <p class="acc-card-head">Signed in as</p>
+        <p class="acc-who">{{ if .Reader.Name }}<b>{{ .Reader.Name }}</b><br>{{ end }}{{ .Reader.Email }}</p>
+        {{ if .Sub }}
+        <p class="acc-status acc-status-on">Your subscription runs until <b>{{ .Until.Format "2 January 2006" }}</b>.</p>
+        <a class="acc-btn acc-btn-wide" href="{{ if .Next }}{{ .Next }}{{ else }}/epaper{{ end }}">Read today's ePaper</a>
+        {{ else if .Paywall }}
+        <p class="acc-status">You have no subscription yet. Choose a plan to read the ePaper.</p>
+        {{ else }}
+        <a class="acc-btn acc-btn-wide" href="/epaper">Read today's ePaper</a>
+        {{ end }}
+        <form method="post" action="/epaper/logout" class="acc-signout">
+          <input type="hidden" name="_token" value="{{ .Token }}">
+          <button type="submit" class="acc-link-btn">Sign out</button>
+        </form>
+      </div>
+      {{ else }}
+      <form method="post" action="/epaper/login" class="acc-form" data-once novalidate>
+        <input type="hidden" name="_token" value="{{ .Token }}">
+        {{ with .Next }}<input type="hidden" name="next" value="{{ . }}">{{ end }}
+        <label class="acc-sr" for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="Email" autocomplete="email" required autofocus{{ with .Email }} value="{{ . }}"{{ end }}>
+        <label class="acc-sr" for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Password" autocomplete="current-password" required data-pw>
+        <label class="acc-check"><input type="checkbox" data-show> Show Password</label>
+        <label class="acc-check"><input type="checkbox" name="remember" value="1"> Remember Me</label>
+        <a class="acc-forgot" href="/epaper/forgot">Forgot Password?</a>
+        <div class="acc-two">
+          <button type="submit" class="acc-btn" data-wait="Signing in…">Sign in</button>
+          <a class="acc-btn" href="/epaper/register">Sign up</a>
+        </div>
+      </form>
+      {{ template "acc_social" . }}
+      {{ end }}
+    </section>
+  </div>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* Create account ("Sign up"; a plan chosen before signing in). */}}
+{{ define "en_ep_register.html" }}{{ template "acc_head" "Create account" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-narrow">
+  <h1 class="acc-title">Create your account</h1>
+  {{ with .Plan }}<p class="acc-lead">Then take <b>{{ .Name }}</b> for <b>{{ .Taka }} ৳</b> ({{ .Days }} days).</p>{{ else }}<p class="acc-lead">An account lets you take a plan and read the ePaper on any device.</p>{{ end }}
+  {{ template "acc_alerts" . }}
+  <form method="post" action="/epaper/register" class="acc-form acc-card" data-once novalidate>
+    <input type="hidden" name="_token" value="{{ .Token }}">
+    {{ with .Plan }}<input type="hidden" name="plan" value="{{ .ID }}">{{ end }}
+    <label for="name">Full name</label>
+    <input type="text" id="name" name="name" autocomplete="name" required maxlength="120" value="{{ index .Form "Name" }}">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" autocomplete="email" required maxlength="200" value="{{ index .Form "Email" }}">
+    <label for="phone">Mobile number <span class="acc-opt">(optional)</span></label>
+    <input type="tel" id="phone" name="phone" autocomplete="tel" maxlength="20" placeholder="01XXXXXXXXX" value="{{ index .Form "Phone" }}">
+    <label for="password">Password <span class="acc-opt">(at least 8 characters)</span></label>
+    <input type="password" id="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72" data-pw>
+    <label for="password2">Password again</label>
+    <input type="password" id="password2" name="password2" autocomplete="new-password" required minlength="8" maxlength="72" data-pw>
+    <label class="acc-check"><input type="checkbox" data-show> Show Password</label>
+    <label class="acc-check"><input type="checkbox" name="remember" value="1"> Remember Me</label>
+    <button type="submit" class="acc-btn acc-btn-wide" data-wait="Creating your account…">Create account</button>
+    <p class="acc-small">Already have an account? <a href="/epaper/login{{ with .Plan }}?next=/epaper/subscribe%3Fplan%3D{{ .ID }}{{ end }}">Sign in</a></p>
+  </form>
+  {{ template "acc_social" . }}
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* Forgot Password? */}}
+{{ define "en_ep_forgot.html" }}{{ template "acc_head" "Forgot password" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-narrow">
+  <h1 class="acc-title">Forgot your password?</h1>
+  <p class="acc-lead">Give the email of your account. We will send it a link to set a new password.</p>
+  {{ template "acc_alerts" . }}
+  <form method="post" action="/epaper/forgot" class="acc-form acc-card" data-once novalidate>
+    <input type="hidden" name="_token" value="{{ .Token }}">
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" autocomplete="email" required autofocus{{ with .Email }} value="{{ . }}"{{ end }}>
+    <button type="submit" class="acc-btn acc-btn-wide" data-wait="Sending…">Send the link</button>
+    <p class="acc-small"><a href="/epaper/login">Back to sign in</a></p>
+  </form>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* The link sent by email: a new password. */}}
+{{ define "en_ep_reset.html" }}{{ template "acc_head" "Set a new password" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-narrow">
+  <h1 class="acc-title">Set a new password</h1>
+  {{ template "acc_alerts" . }}
+  <form method="post" action="/epaper/reset" class="acc-form acc-card" data-once novalidate>
+    <input type="hidden" name="_token" value="{{ .Token }}">
+    <input type="hidden" name="token" value="{{ .Reset }}">
+    <label for="password">New password <span class="acc-opt">(at least 8 characters)</span></label>
+    <input type="password" id="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72" autofocus data-pw>
+    <label for="password2">New password again</label>
+    <input type="password" id="password2" name="password2" autocomplete="new-password" required minlength="8" maxlength="72" data-pw>
+    <label class="acc-check"><input type="checkbox" data-show> Show Password</label>
+    <button type="submit" class="acc-btn acc-btn-wide" data-wait="Saving…">Save the new password</button>
+  </form>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* A plan's page: what it costs, the days it runs, the payment. */}}
+{{ define "en_ep_subscribe.html" }}{{ template "acc_head" "Subscribe" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-narrow">
+  <h1 class="acc-title">{{ .Plan.Name }}</h1>
+  {{ template "acc_alerts" . }}
+  <div class="acc-card acc-order">
+    <p class="acc-order-price"><span class="acc-plan-tk">{{ .Plan.Taka }}</span><span class="acc-taka" aria-label="taka">৳</span></p>
+    <p>The ePaper every day for {{ .Plan.Days }} days: from <b>{{ .From.Format "2 January 2006" }}</b> to <b>{{ .To.Format "2 January 2006" }}</b>.</p>
+    {{ if eq .Payment "test" }}
+    <form method="post" action="/epaper/subscribe" data-once>
+      <input type="hidden" name="_token" value="{{ .Token }}">
+      <input type="hidden" name="plan" value="{{ .Plan.ID }}">
+      <p class="acc-test">Test payment: this copy has no payment gateway yet, so no money is taken.</p>
+      <button type="submit" class="acc-btn acc-btn-wide" data-wait="Subscribing…">Pay {{ .Plan.Taka }} ৳ and subscribe</button>
+    </form>
+    {{ end }}
+    <p class="acc-small"><a href="/epaper/login#plans">Choose another plan</a></p>
+  </div>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
