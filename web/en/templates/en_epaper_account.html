@@ -12,7 +12,7 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <title>{{ . }} | The Daily Star ePaper</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/en/static/account.css?v=3">
+  <link rel="stylesheet" href="/en/static/account.css?v=4">
 </head>
 {{ end }}
 
@@ -58,15 +58,24 @@
 </div>
 {{ end }}
 
+{{/* The footer, as The Daily Star's sign-in panel has it: the black band
+     with Privacy Policy and About Us, then on dark grey the nameplate, a
+     rule and the copyright. */}}
 {{ define "acc_foot" }}
 <footer class="acc-foot">
-  <div class="acc-row">
+  <div class="acc-foot-menu">
     <nav aria-label="About">
-      <a href="https://www.thedailystar.net/privacy-policy" target="_blank" rel="noopener">PRIVACY POLICY</a>
-      <a href="https://www.thedailystar.net/about-us" target="_blank" rel="noopener">ABOUT US</a>
-      <a href="/epaper/faq">FAQs</a>
+      <a href="https://www.thedailystar.net/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
+      <a href="https://www.thedailystar.net/about-us" target="_blank" rel="noopener">About Us</a>
     </nav>
-    <p>© {{ .Today.Year }} The Daily Star. All rights reserved.</p>
+  </div>
+  <div class="acc-foot-body">
+    <a href="https://www.thedailystar.net" class="acc-foot-logo" target="_blank" rel="noopener"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+    <hr>
+    <div class="acc-copy">
+      <p><b>© {{ .Today.Year }} / thedailystar.net | Powered By: <a href="https://rsi-lab.com" target="_blank" rel="noopener">RSI Lab</a></b></p>
+      <p>Copyright: Any unauthorized use or reproduction of The Daily Star content for commercial purposes is strictly prohibited and constitutes copyright infringement liable to legal action.</p>
+    </div>
   </div>
 </footer>
 <script>

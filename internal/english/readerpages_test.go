@@ -83,7 +83,10 @@ func TestReaderPagesDraw(t *testing.T) {
 			[]string{"My favourite articles", "1 saved", "Mosquito menace", "28 November 2026 · Page 3: CITY", "aid=x", "/epaper/img?w=300",
 				`action="/epaper/fav/` + fav.StoryID + `"`, `name="on" value="0"`, `name="back" value="1"`, "Remove"}},
 		{"en_ep_favourites.html", base(map[string]any{"Favs": []favItem{}}),
-			[]string{"No favourite articles yet", "Save as favourite"}},
+			[]string{"No favourite articles yet", "Save as favourite",
+				// The footer, as the Star's panel has it.
+				`class="acc-foot-menu"`, ">Privacy Policy<", ">About Us<", "© 2026 / thedailystar.net | Powered By:",
+				"Copyright: Any unauthorized use or reproduction of The Daily Star content"}},
 	} {
 		var b bytes.Buffer
 		if err := tpl(t).ExecuteTemplate(&b, c.name, c.data); err != nil {

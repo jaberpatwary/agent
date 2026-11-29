@@ -162,13 +162,27 @@ body.acc { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .acc-ed-wrong-page { background: #fff7e0; color: #6b4e00; }
 @media (max-width: 760px) { .acc-ed-grid { grid-template-columns: 1fr; } }
 
-/* The footer. */
-.acc-foot { border-top: 1px solid #cfd6d9; background: #fff; }
-.acc-foot .acc-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; padding-top: 16px; padding-bottom: 16px; font-size: 12.5px; color: var(--muted); }
-.acc-foot nav { display: flex; gap: 18px; }
-.acc-foot a { color: var(--ink); text-decoration: none; letter-spacing: .02em; }
-.acc-foot a:hover { color: var(--navy); text-decoration: underline; }
-.acc-foot p { margin: 0; }
+/* The footer, as The Daily Star's (profile.thedailystar.net): Privacy
+   Policy and About Us in capitals on a black band, then on dark grey the
+   nameplate in white, a grey rule and the copyright in Roboto. On a phone
+   the two links are outlined buttons. */
+.acc-foot { background: #232323; color: #fff; }
+.acc .acc-foot a { color: #fff; text-decoration: none; }
+.acc-foot-menu { padding: 30px 15px; background: #000; border-bottom: 1px solid #585858; }
+.acc-foot-menu nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 110px; }
+.acc .acc-foot-menu a { border-bottom: 1px solid transparent; font: 400 20px/30px "Open Sans", Arial, sans-serif; text-transform: uppercase; }
+.acc .acc-foot-menu a:hover { border-bottom-color: #fff; }
+.acc-foot-body { max-width: 1302px; margin: 0 auto; padding: 22px 15px 70px; text-align: center; }
+.acc-foot-logo img { display: inline-block; width: 243px; max-width: 70vw; height: auto; vertical-align: middle; filter: brightness(0) invert(1); }
+.acc-foot-body hr { height: 0; margin: 12px 0 22px; border: 0; border-bottom: 2px solid #585858; }
+.acc-copy { color: #ccc; font: 12px/16px "Roboto", Arial, sans-serif; }
+.acc-copy p { margin: 0; }
+.acc-copy b { font-weight: 700; }
+@media (max-width: 767px) {
+  .acc-foot-menu { padding: 20px 10px; }
+  .acc-foot-menu nav { gap: 0; }
+  .acc .acc-foot-menu a { margin: 5px 10px; padding: 10px; border: 1px solid #fff; border-radius: 10px; font-size: 12px; line-height: 1; }
+}
 
 /* A tablet: the plans in one column beside the form. A phone: the form
    first, then the plans, one column. */

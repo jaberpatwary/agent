@@ -75,7 +75,9 @@ body.ep-sticky .ep-home { display: none; }
 body.ep-sticky .ep-ticker { position: fixed; top: 35px; left: 0; right: 0; }
 body.ep-sticky .ep-body, body.ep-sticky .ep-empty { margin-top: 70px; }
 body.ep-sticky .ep-faq { margin-top: 35px; }
-.ep-ticker-label { flex: none; background: var(--red); color: #fff; font-weight: 600; font-size: 16px; display: flex; align-items: center; padding: 0 12px 0 11px; }
+/* As wide as the page list below it (150px), as on epbeta, so the red
+   label and the Dhaka Edition bar end in one line. */
+.ep-ticker-label { flex: none; min-width: 150px; background: var(--red); color: #fff; font-weight: 600; font-size: 16px; display: flex; align-items: center; padding: 0 15px; }
 .ep-ticker-track { flex: 1; overflow: hidden; display: flex; align-items: center; }
 .ep-ticker-run { display: inline-flex; gap: 64px; white-space: nowrap; animation: ep-ticker 90s linear infinite; padding-left: 24px; }
 .ep-ticker-run a { color: #222; text-decoration: none; font-size: 17px; }
@@ -89,7 +91,7 @@ body.ep-sticky .ep-faq { margin-top: 35px; }
 /* The page list: the Dhaka Edition and each supplement fold open and shut */
 .ep-side { flex: none; width: 150px; background: #505050; color: #fff; display: flex; flex-direction: column; }
 .ep-group { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid #5c5c5c; }
-.ep-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 7px; background: var(--side-head); font-weight: 600; font-size: 15px; cursor: pointer; user-select: none; }
+.ep-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 35px; padding: 8px 6px 8px 7px; background: var(--side-head); font-weight: 600; font-size: 15px; cursor: pointer; user-select: none; }
 .ep-side-head:hover { background: #474747; }
 .ep-side-head button { width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; color: var(--side-head); font: 700 15px/18px var(--ui); padding: 0; cursor: pointer; }
 .ep-side-head button::before { content: "+"; }
