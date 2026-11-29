@@ -9,10 +9,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="/en/static/favicon.ico">
+  <link rel="icon" href="/epaper/static/favicon.ico">
   <title>{{ . }} | The Daily Star ePaper</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/en/static/account.css?v=5">
+  <link rel="stylesheet" href="/epaper/static/account.css?v=6">
 </head>
 {{ end }}
 
@@ -20,7 +20,7 @@
 <header class="acc-header">
   <div class="acc-top">
     <div class="acc-row">
-      <a href="/epaper/login" class="acc-logo"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+      <a href="/epaper/login" class="acc-logo"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
       {{ if .Reader }}
       <form method="post" action="/epaper/logout" class="acc-top-form">
         <span class="acc-top-who" title="{{ .Reader.Email }}">{{ if .Reader.Name }}{{ .Reader.Name }}{{ else }}{{ .Reader.Email }}{{ end }}</span>
@@ -70,7 +70,7 @@
     </nav>
   </div>
   <div class="acc-foot-body">
-    <a href="https://www.thedailystar.net" class="acc-foot-logo" target="_blank" rel="noopener"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+    <a href="https://www.thedailystar.net" class="acc-foot-logo" target="_blank" rel="noopener"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
     <hr>
     <div class="acc-copy">
       <p><b>© {{ .Today.Year }} / thedailystar.net | Powered By: <span class="acc-copy-by">Jaber Patwary</span></b></p>

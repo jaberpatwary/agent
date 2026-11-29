@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" href="/en/static/favicon.ico">
+  <link rel="icon" href="/epaper/static/favicon.ico">
   <title>Daily Star ePaper, English News Paper, Today Newspaper, Online News Epaper</title>
   <meta name="description" content="Daily Star ePaper: English Newspaper provide all latest news from Bangladesh. Current headlines, breaking news on business, sports, world and entertainment with exclusive Opinions and Editorials.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Roboto+Serif:opsz,wdth,wght@8..144,75..100,400..700&display=swap">
-  <link rel="stylesheet" href="/en/static/epaper.css?v=54">
+  <link rel="stylesheet" href="/epaper/static/epaper.css?v=55">
 </head>
 <body class="ep{{ if eq .View 2 }} ep-clipview{{ end }}">
 
@@ -15,7 +15,7 @@
 
   {{/* Masthead */}}
   <header class="ep-mast">
-    <a href="/epaper" class="ep-logo" title="The Daily Star E-Paper"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+    <a href="/epaper" class="ep-logo" title="The Daily Star E-Paper"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
     <p class="ep-motto">Journalism Without Fear or Favour</p>
   </header>
 
@@ -31,7 +31,7 @@
     <button type="button" class="ep-ico" data-menu title="Menu" aria-label="Menu">
       <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
-    <a class="ep-logo-sm" href="/epaper" title="The Daily Star"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+    <a class="ep-logo-sm" href="/epaper" title="The Daily Star"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
     <a class="ep-tb ep-home" href="/epaper">Home</a>
     <span class="ep-sep"></span>
     <label class="ep-tb ep-date" title="Choose a date">
@@ -182,7 +182,7 @@
   <script>window.EP = { page: {{ .Page }}, view: {{ .View }}, pages: {{ len .Pages }}, aid: {{ .AID }}, date: {{ .Date }}, ds: {{ if .DS }}true{{ else }}false{{ end }}{{ if .Reader }}, token: {{ .Token }}, favs: {{ .Favs }}{{ end }} };</script>
   {{/* data-layout names the setting of the pages the browser keeps (epaper.js,
        laidKey): raised only when the way the pages are set changes. */}}
-  <script src="/en/static/epaper.js?v=50" data-layout="49"></script>
+  <script src="/epaper/static/epaper.js?v=51" data-layout="49"></script>
   {{ end }}
   {{ template "ep_cookies" }}
 </body>
@@ -194,7 +194,7 @@
 <div class="ep-nav-shade" data-nav-shade hidden></div>
 <nav class="ep-nav" data-nav aria-label="Menu" hidden>
   <div class="ep-nav-head">
-    <a href="/epaper"><img src="/en/static/logo.svg" alt="The Daily Star"></a>
+    <a href="/epaper"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
     <button type="button" data-nav-close aria-label="Close">×</button>
   </div>
   <ul>
@@ -278,7 +278,7 @@
   <header class="np-mast">
     <p class="np-topline">DHAKA {{ paperDate .Day }}</p>
     <span class="np-rtk">YOUR RIGHT<br>TO KNOW</span>
-    <img class="np-mast-logo" src="/en/static/logo.svg" alt="The Daily Star">
+    <img class="np-mast-logo" src="/epaper/static/logo.svg" alt="The Daily Star">
     <span class="np-edition">SECOND EDITION</span>
     <p class="np-dateline"><span>REGD. NO. DA 781</span><span>{{ volNo .Day }}</span><span>{{ upper .BD }}</span><span class="np-url">www.thedailystar.net</span><span>{{ hijri .Day }}</span><span>{{ pagesLine .All }}</span></p>
     {{ with teasers .All }}<nav class="np-teasers">{{ range . }}<a class="np-teaser" href="#" data-goto-page="{{ .No }}"><b>{{ .Code }}</b><span>{{ upper .Title }}</span></a>{{ end }}</nav>{{ end }}
@@ -287,7 +287,7 @@
   <header class="np-tabfolio"><span class="np-tab-no">{{ printf "%02d" $p.GNo }}</span> <span class="np-tab-name">{{ if eq $p.Group "Lifestyle" }}<b>LIFE</b><i>Style</i>{{ else }}{{ $p.Group }}{{ end }}</span><span class="np-tab-date">{{ paperDate .Day }}, {{ upper .BD }}</span></header>
   {{ else if eq $t "BIZFRONT" }}
   <header class="np-bizmast">
-    <img class="np-emblem" src="/en/static/emblem.svg" alt="">
+    <img class="np-emblem" src="/epaper/static/emblem.svg" alt="">
     <span class="np-biz-date">DHAKA {{ paperDate .Day }}, {{ upper .BD }}<br><span>starbusiness@thedailystar.net</span></span>
     <span class="np-biz-name">Business</span>
   </header>
@@ -295,12 +295,12 @@
   {{ else if eq $p.Group "Business" }}
   <header class="np-bizfolio">
     <span class="np-biz-no"><b>B</b>{{ $p.GNo }}</span>
-    <span class="np-biz-date">DHAKA {{ paperDate .Day }}<br>{{ upper .BD }}<br><img src="/en/static/logo.svg" alt="The Daily Star"></span>
-    <span class="np-biz-name"><img class="np-emblem" src="/en/static/emblem.svg" alt="">Business</span>
+    <span class="np-biz-date">DHAKA {{ paperDate .Day }}<br>{{ upper .BD }}<br><img src="/epaper/static/logo.svg" alt="The Daily Star"></span>
+    <span class="np-biz-name"><img class="np-emblem" src="/epaper/static/emblem.svg" alt="">Business</span>
   </header>
   {{ else if eq $t "SPORT" }}
   <header class="np-sportmast">
-    <img class="np-emblem" src="/en/static/emblem.svg" alt="">
+    <img class="np-emblem" src="/epaper/static/emblem.svg" alt="">
     <span class="np-sport-date">DHAKA {{ paperDate .Day }}, {{ upper .BD }}</span>
     <span class="np-sport-name">SPORT</span>
   </header>
@@ -308,13 +308,13 @@
   <header class="np-folio np-folio-back">
     <span class="np-folio-no">{{ $p.GNo }}</span>
     <span class="np-folio-date">DHAKA {{ paperDate .Day }}, {{ upper .BD }}</span>
-    <img class="np-folio-logo" src="/en/static/logo.svg" alt="The Daily Star">
+    <img class="np-folio-logo" src="/epaper/static/logo.svg" alt="The Daily Star">
   </header>
   {{ else }}
-  {{ if eq $t "EDITORIAL" }}<div class="np-edmast"><img src="/en/static/logo.svg" alt="The Daily Star"><span>FOUNDER EDITOR: <b>LATE S. M. ALI</b></span></div>{{ end }}
+  {{ if eq $t "EDITORIAL" }}<div class="np-edmast"><img src="/epaper/static/logo.svg" alt="The Daily Star"><span>FOUNDER EDITOR: <b>LATE S. M. ALI</b></span></div>{{ end }}
   <header class="np-folio{{ if eq $t "EDITORIAL" }} np-folio-ed{{ end }}">
-    <span class="np-folio-name"><img class="np-emblem" src="/en/static/emblem.svg" alt="">{{ folioName $t }}</span>
-    <span class="np-folio-date">DHAKA {{ paperDate .Day }}<br>{{ upper .BD }}<br><img src="/en/static/logo.svg" alt="The Daily Star"></span>
+    <span class="np-folio-name"><img class="np-emblem" src="/epaper/static/emblem.svg" alt="">{{ folioName $t }}</span>
+    <span class="np-folio-date">DHAKA {{ paperDate .Day }}<br>{{ upper .BD }}<br><img src="/epaper/static/logo.svg" alt="The Daily Star"></span>
     <span class="np-folio-no">{{ $p.GNo }}</span>
   </header>
   {{ end }}

@@ -15,21 +15,25 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"bangla-news-aggregator/bangla/backend/agentic"
-	"bangla-news-aggregator/shared/config"
 	"bangla-news-aggregator/bangla/backend/cron"
-	"bangla-news-aggregator/internal/english"
 	"bangla-news-aggregator/bangla/backend/handler"
 	"bangla-news-aggregator/bangla/backend/repository"
-	"bangla-news-aggregator/shared/rss"
 	"bangla-news-aggregator/bangla/backend/usecase"
+	"bangla-news-aggregator/shared/config"
+	"bangla-news-aggregator/shared/database"
+	"bangla-news-aggregator/shared/rss"
 )
 
 func main() {
 	cfg := config.Load()
 
-	db, err := repository.NewPostgresDB(cfg)
+	// One Postgres database for the three sites; each makes its own tables.
+	db, err := database.Open(cfg)
 	if err != nil {
 		log.Fatalf("[main] database connection failed: %v", err)
+	}
+	if err := repository.Migrate(db, cfg); err != nil {
+		log.Fatalf("[main] the Bangla portal's tables: %v", err)
 	}
 	log.Println("[main] connected to Postgres and ran migrations")
 
@@ -95,10 +99,17 @@ func main() {
 		log.Println("[main] n8n API enabled at /api/n8n and /api/agent")
 	}
 	router := handler.NewRouter(authUC, publicH, adminH, n8nH, cfg.ImageStorageDir, imageBackup)
-	// The English portal (/en) and its e-paper (/epaper): separate tables,
-	// templates and routes; the Bangla portal above is unchanged.
-	if err := english.Mount(router, db, cfg, imageBackup); err != nil {
-		log.Printf("english portal not started: %v", err)
+	// The English portal (/en) and the e-paper (/epaper), each with its own
+	// tables, pages and routes (english/, epaper/); the Bangla portal above
+	// is unchanged.
+	articles, ingest, err := startEnglish(router, db, cfg, imageBackup)
+	if err != nil {
+		log.Printf("[main] the English portal not started: %v", err)
+	} else if err := startEpaper(router, db, cfg, articles, ingest); err != nil {
+		log.Printf("[main] the e-paper not started: %v", err)
+	}
+	if ingest != nil {
+		ingest.Start(cronCtx)
 	}
 	if controlToken := os.Getenv("AUTONEWS_CONTROL_TOKEN"); controlToken != "" {
 		router.POST("/_control/shutdown", func(c *gin.Context) {

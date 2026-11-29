@@ -2,10 +2,10 @@
    page list, the page, and the story clip beside it. */
 /* The printed paper's type: Denton for headlines and decks (the Star's own
    face, vendored with the English site), a Times face for the text. */
-@font-face { font-family: "DS Denton"; src: url(/en/static/fonts/DentonCondensed-Light.woff2) format("woff2"), url(/en/static/fonts/DentonCondensed-Light.woff) format("woff"); font-weight: 300; font-style: normal; font-display: swap; }
-@font-face { font-family: "DS Denton"; src: url(/en/static/fonts/DentonCondensed-Regular.woff2) format("woff2"), url(/en/static/fonts/DentonCondensed-Regular.woff) format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "DS Denton"; src: url(/en/static/fonts/DentonCondensed-Medium.woff2) format("woff2"), url(/en/static/fonts/DentonCondensed-Medium.woff) format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "DS Denton"; src: url(/en/static/fonts/DentonCondensed-Bold.woff2) format("woff2"), url(/en/static/fonts/DentonCondensed-Bold.woff) format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Light.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Light.woff) format("woff"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Regular.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Regular.woff) format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Medium.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Medium.woff) format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Bold.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Bold.woff) format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
 :root {
   --blue: #1a73e8; --blue-btn: #2a8ff7; --red: #d0021b; --red-dark: #b00016; --motto: #e8541c;
   --ink: #111; --text: #333; --muted: #6b6b6b; --line: #dcdcdc; --side: #4b4b4b; --side-head: #3a3a3a;
