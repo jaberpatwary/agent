@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"bangla-news-aggregator/internal/ai"
+	"bangla-news-aggregator/shared/ai"
 )
 
 // fakeAI answers the AI editor's questions with what the test gives it,

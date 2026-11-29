@@ -12,9 +12,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"bangla-news-aggregator/internal/ai"
-	"bangla-news-aggregator/internal/imagestore"
-	"bangla-news-aggregator/internal/rss"
+	"bangla-news-aggregator/shared/ai"
+	"bangla-news-aggregator/shared/imagestore"
+	"bangla-news-aggregator/shared/rss"
 )
 
 // Source is one English outlet's feed. Addresses with "sitemap" are read as

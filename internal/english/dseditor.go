@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"bangla-news-aggregator/internal/ai"
+	"bangla-news-aggregator/shared/ai"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

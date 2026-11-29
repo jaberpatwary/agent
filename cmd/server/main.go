@@ -14,14 +14,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"bangla-news-aggregator/internal/agentic"
-	"bangla-news-aggregator/internal/config"
-	"bangla-news-aggregator/internal/cron"
+	"bangla-news-aggregator/bangla/backend/agentic"
+	"bangla-news-aggregator/shared/config"
+	"bangla-news-aggregator/bangla/backend/cron"
 	"bangla-news-aggregator/internal/english"
-	"bangla-news-aggregator/internal/handler"
-	"bangla-news-aggregator/internal/repository"
-	"bangla-news-aggregator/internal/rss"
-	"bangla-news-aggregator/internal/usecase"
+	"bangla-news-aggregator/bangla/backend/handler"
+	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/rss"
+	"bangla-news-aggregator/bangla/backend/usecase"
 )
 
 func main() {

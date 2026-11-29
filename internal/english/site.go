@@ -18,10 +18,10 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"bangla-news-aggregator/internal/ai"
-	"bangla-news-aggregator/internal/config"
-	"bangla-news-aggregator/internal/imagestore"
-	"bangla-news-aggregator/internal/rss"
+	"bangla-news-aggregator/shared/ai"
+	"bangla-news-aggregator/shared/config"
+	"bangla-news-aggregator/shared/imagestore"
+	"bangla-news-aggregator/shared/rss"
 )
 
 // TemplateDir is where the English templates live, apart from the Bangla
