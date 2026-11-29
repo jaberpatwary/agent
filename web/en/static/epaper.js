@@ -26,6 +26,20 @@
   on($('[data-nav-close]'), 'click', function () { openNav(false); });
   on(shade, 'click', function () { openNav(false); });
 
+  // The reader's panel slides in from the right (their name in the tool bar).
+  var acc = $('[data-acc]'), accShade = $('[data-acc-shade]'), userBtn = $('[data-user]');
+  function openAcc(v) {
+    if (!acc) return;
+    acc.hidden = !v;
+    accShade.hidden = !v;
+    if (userBtn) userBtn.setAttribute('aria-expanded', v ? 'true' : 'false');
+    if (v) $('[data-acc-close]').focus();
+    else if (userBtn) userBtn.focus();
+  }
+  on(userBtn, 'click', function () { openAcc(true); });
+  on($('[data-acc-close]'), 'click', function () { openAcc(false); });
+  on(accShade, 'click', function () { openAcc(false); });
+
   // Most Popular Article: the day's stories readers opened most.
   var pop = $('[data-pop]'), popBody = $('[data-pop-body]');
   on($('[data-popular]'), 'click', function (e) {
@@ -109,9 +123,10 @@
   var state = { page: Math.max(1, Math.min(pages.length, EP.page || 1)), view: EP.view === 1 ? 1 : 2, story: null, fs: 16, all: false };
 
   // The pages as set are kept in this browser (IndexedDB), named by the
-  // edition's own markup (read here, before anything changes it) and this
-  // script's version: the same edition opened again is shown as set
-  // before, at once; a changed edition (or script) is set again.
+  // edition's own markup (read here, before anything changes it) and the
+  // version of the way they are set (the script tag's data-layout, else the
+  // script's own): the same edition opened again is shown as set before, at
+  // once; a changed edition (or setting) is set again.
   var laidKey = (function () {
     var h1 = 0x811c9dc5, h2 = 5381;
     pages.forEach(function (p) {
@@ -122,8 +137,9 @@
         h2 = (Math.imul(h2, 33) + c) | 0;
       }
     });
-    var js = (document.querySelector('script[src*="epaper.js"]') || {}).src || '';
-    return (EP.date || '') + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + (js.split('v=')[1] || '') + ':' + pages.length;
+    var js = document.querySelector('script[src*="epaper.js"]');
+    var v = js ? (js.getAttribute('data-layout') || (js.src.split('v=')[1] || '')) : '';
+    return (EP.date || '') + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + v + ':' + pages.length;
   })();
   var laid = {
     open: function () {
@@ -1098,6 +1114,7 @@
   function select(id) {
     state.story = id || null;
     stopListening();
+    favShow();
     $$('.sel', stage).forEach(function (s) { s.classList.remove('sel'); });
     if (!id) { clipBody.innerHTML = ''; return; }
     $$('[data-story="' + id + '"]', stage).forEach(function (s) { s.classList.add('sel'); });
@@ -1151,6 +1168,39 @@
     window.speechSynthesis.speak(u);
     speaking = true;
     $('[data-listen-label]').textContent = 'Pause';
+  });
+
+  // Save as favourite (♡): the story kept in the reader's list (My
+  // Favourite Articles, in their panel); pressed again, taken off it.
+  var favBtn = $('[data-fav]'), favs = {};
+  (EP.favs || []).forEach(function (id) { favs[id] = true; });
+  function favShow() {
+    if (!favBtn) return;
+    var saved = !!(state.story && favs[state.story]);
+    favBtn.classList.toggle('saved', saved);
+    favBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+    favBtn.title = saved ? 'Saved as favourite: press to remove' : 'Save as favourite';
+    $('[data-fav-label]').textContent = saved ? 'Saved' : 'Save as favourite';
+  }
+  on(favBtn, 'click', function () {
+    var id = state.story;
+    if (!id || favBtn.disabled) return;
+    var want = !favs[id];
+    favBtn.disabled = true;
+    fetch('/epaper/fav/' + id, {
+      method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json' },
+      body: new URLSearchParams({ _token: EP.token || '', date: EP.date || '', on: want ? '1' : '0' })
+    }).then(function (r) {
+      if (r.status === 401) { window.location = '/epaper/login?next=' + encodeURIComponent(location.pathname + location.search); return null; }
+      return r.json().then(function (d) { if (!r.ok) throw d.error || r.status; return d; });
+    }).then(function (d) {
+      if (!d) return;
+      if (d.saved) favs[id] = true; else delete favs[id];
+      if (state.story === id) favShow();
+      toast(d.saved ? 'Saved to My Favourite Articles' : 'Taken off My Favourite Articles');
+    }).catch(function (e) {
+      toast(e === 'full' ? 'Your favourites are full: take some off first' : e === 'expired' ? 'Please reload the page and try again' : 'Could not save. Please try again');
+    }).then(function () { favBtn.disabled = false; });
   });
   function stepStory(d) {
     var list = storiesOn(state.page), i = list.indexOf(state.story);
@@ -1704,6 +1754,7 @@
     if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
     if (!pop.hidden) { if (e.key === 'Escape') closePop(); return; }
     if (!nav.hidden) { if (e.key === 'Escape') openNav(false); return; }
+    if (acc && !acc.hidden) { if (e.key === 'Escape') openAcc(false); return; }
     if (e.key === 'Escape') { sharebox.hidden = true; if (state.all) { setAll(false); draw(); } }
     if (e.key === 'ArrowRight' || e.key === 'PageDown') go(state.page + 1);
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(state.page - 1);

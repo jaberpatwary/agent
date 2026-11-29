@@ -98,7 +98,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 			return fmt.Errorf("english: migrate %s: %w", dsEditionsTable, err)
 		}
 	}
-	if err := db.AutoMigrate(&Reader{}, &ReaderSession{}, &Subscription{}, &ResetToken{}); err != nil {
+	if err := db.AutoMigrate(&Reader{}, &ReaderSession{}, &Subscription{}, &ResetToken{}, &Favourite{}); err != nil {
 		return fmt.Errorf("english: migrate readers: %w", err)
 	}
 	loadPrintPlans(db)
@@ -178,6 +178,13 @@ func (s *site) routes(r *gin.Engine) {
 	r.POST("/epaper/subscribe", s.subscribePost)
 	r.GET("/epaper/auth/:provider", s.oauthStart)
 	r.GET("/epaper/auth/:provider/callback", s.oauthCallback)
+	// A signed-in reader's own pages (readerpages.go).
+	r.GET("/epaper/profile", s.profilePage)
+	r.POST("/epaper/profile", s.profilePost)
+	r.GET("/epaper/password", s.passwordPage)
+	r.POST("/epaper/password", s.passwordPost)
+	r.GET("/epaper/favourites", s.favouritesPage)
+	r.POST("/epaper/fav/:id", s.favPost)
 	r.GET("/epaper/editor", s.editorNotes) // the AI night editor's notes (dseditor.go), this computer only
 	r.GET("/epaper/img", s.img.serve)      // the e-paper's photos, made smaller (epimg.go)
 }
@@ -406,7 +413,7 @@ func (s *site) epaper(c *gin.Context) {
 		"PrevDate": neighbour(dates, ed.Date, 1), "NextDate": neighbour(dates, ed.Date, -1),
 		"MinDate": last(dates), "MaxDate": first(dates), "AID": c.Query("aid"),
 		"Ticker": s.tickerOf(), "BanglaDate": banglaDate(day), "PageCount": main,
-		"InDesign": onThisComputer(c.Request), "DS": s.ds,
+		"InDesign": onThisComputer(c.Request), "DS": s.ds, "Favs": s.favIDs(s.acc.reader(c), ids),
 	}))
 }
 

@@ -360,6 +360,9 @@ var accountMessages = map[string]string{
 	"signed-out":       "You have signed out.",
 	"reset-sent":       "If an account has that email, a link to set a new password has been sent to it. The link works for one hour.",
 	"password-changed": "Your password has been changed. You are signed in.",
+	"password-saved":   "Your password has been changed. Any other browser signed in to your account has been signed out.",
+	"profile-saved":    "Your profile has been saved.",
+	"fav-removed":      "The article has been taken off your favourites.",
 }
 
 var accountErrors = map[string]string{
@@ -380,6 +383,8 @@ var accountErrors = map[string]string{
 	"no-email":     "Your account there gave no email address. Please sign up with your email.",
 	"plan":         "Please choose a plan.",
 	"payment-off":  "Online payment is not set up on this copy yet. For a subscription, please contact helpme@thedailystar.net.",
+	"bad-current":  "Your present password is not right.",
+	"not-saved":    "It could not be saved. Please try again.",
 }
 
 // --- the pages ------------------------------------------------------------------

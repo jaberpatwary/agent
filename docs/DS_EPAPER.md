@@ -105,6 +105,22 @@ Passwords are kept as bcrypt hashes; "Remember Me" keeps a reader signed in
 for 30 days, else for the day. Every form carries a token against forged
 requests; after eight wrong passwords an email waits 15 minutes.
 
+### The reader's own panel
+
+Signed in, the reader's name and a blue person icon end the e-paper's tool
+bar. A click opens their panel from the right, as on The Daily Star's
+e-paper: the round picture with the initial, the name, the email, **Change
+Password**; then **MY PROFILE**, **MY FAVOURITE ARTICLES** and **LOGOUT**.
+
+| Page | What |
+|---|---|
+| `/epaper/profile` | name, email, mobile, member since, how they sign in, every subscription (the one running in green); name and mobile can be changed |
+| `/epaper/password` | the present password, then the new one twice; every other browser signed in to the account is signed out |
+| `/epaper/favourites` | the stories saved with **Save as favourite** (♡, the Text View's last tool), the last first; each opens on its page of its edition, Remove takes it off |
+
+Favourites are kept in `en_reader_favs` (a reader keeps 1,000 at most), with
+the title, photo and page as they were saved.
+
 ## Code
 
 | File | What |
@@ -116,5 +132,6 @@ requests; after eight wrong passwords an email waits 15 minutes.
 | `internal/english/dseditor.go` | the AI night editor |
 | `internal/english/site.go` | drawing the pages (`dsContinue`, `dsPhotos`) |
 | `internal/english/readers.go` | the sign-in panel, accounts, plans |
+| `internal/english/readerpages.go` | the reader's own pages: profile, password, favourites |
 | `web/en/templates/en_epaper_account.html`, `web/en/static/account.css` | the panel's pages |
 | `web/en/static/epaper.js` | setting the text, the continuation pages |

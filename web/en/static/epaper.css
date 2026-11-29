@@ -361,6 +361,38 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 .ep-nav-acc button { width: 100%; padding: 9px 0; border: 1px solid #034f75; border-radius: 4px; background: #fff; color: #034f75; font: 600 13px var(--ui); letter-spacing: .03em; cursor: pointer; }
 .ep-nav-acc button:hover { background: #034f75; color: #fff; }
 
+/* The reader's name at the end of the tool bar, and their panel from the
+   right over the page (as the Star's e-paper has them): a blue head with
+   the round picture of the initial, the name in capitals, the email and
+   Change Password; then My Profile, My Favourite Articles and Logout, each
+   with a blue arrow. */
+.ep-user { display: inline-flex; align-items: center; gap: 7px; height: 100%; margin-left: 4px; padding: 0 6px 0 12px; border: 0; border-left: 1px solid #c9c9c9; background: none; color: #222; font: 15px var(--ui); text-decoration: none; cursor: pointer; }
+.ep-user:hover { background: #f2f6fd; }
+.ep-user-name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-user svg { width: 27px; height: 27px; color: var(--blue); flex: none; }
+.ep-acc-shade { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 62; }
+.ep-acc { position: fixed; top: 0; right: 0; bottom: 0; width: 330px; max-width: 88vw; display: flex; flex-direction: column; overflow-y: auto; background: #fff; box-shadow: -2px 0 16px rgba(0,0,0,.25); z-index: 63; font-family: var(--ui); }
+.ep-acc[hidden], .ep-acc-shade[hidden] { display: none; }
+.ep-acc:not([hidden]) { animation: ep-acc-in .22s ease-out; }
+@keyframes ep-acc-in { from { transform: translateX(100%); } to { transform: none; } }
+.ep-acc-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 36px 22px 24px; background: var(--blue); color: #fff; text-align: center; }
+.ep-acc-close { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; border: 0; background: none; color: #fff; font: 300 32px/1 var(--ui); cursor: pointer; }
+.ep-acc-close:hover { background: rgba(255,255,255,.15); }
+.ep-acc-avatar { display: flex; align-items: center; justify-content: center; width: 78px; height: 78px; margin-bottom: 10px; border-radius: 50%; background: #fff; color: var(--blue); font: 600 36px/1 var(--ui); }
+.ep-acc-name { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.ep-acc-mail { margin: 0; font-size: 14px; opacity: .92; overflow-wrap: anywhere; }
+.ep-acc-pw { margin-top: 14px; padding: 7px 20px; border: 1px solid #fff; border-radius: 4px; color: #fff; font: 500 14px var(--ui); text-decoration: none; }
+.ep-acc-pw:hover { background: #fff; color: var(--blue); }
+.ep-acc-list { list-style: none; margin: 0; padding: 0; }
+.ep-acc-list form { margin: 0; }
+.ep-acc-list a, .ep-acc-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 16px 16px 16px 22px; border: 0; border-bottom: 1px solid #e6e6e6; background: #fff; color: #222; font: 500 14px var(--ui); letter-spacing: .03em; text-align: left; text-decoration: none; cursor: pointer; }
+.ep-acc-list a:hover, .ep-acc-list button:hover { background: #f2f6fd; color: var(--blue); }
+.ep-acc-list svg { width: 18px; height: 18px; color: var(--blue); stroke-width: 2.2; flex: none; }
+.ep-acc-sub { margin: 16px 22px; color: #2e7d32; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ep-acc:not([hidden]) { animation: none; } }
+/* Save as favourite: the heart filled once saved. */
+.ep-clip-tools button[data-fav].saved svg path { fill: currentColor; }
+
 /* Most Popular Article */
 .ep-popular h2 { font: 700 24px "Times New Roman", Times, serif; margin: 0 0 14px; }
 .ep-popular a { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; color: #222; text-decoration: none; font: 17px/1.35 "Times New Roman", Times, serif; }
@@ -410,6 +442,7 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
   .ep-toolbar { overflow-x: auto; }
   .ep-search input { width: 90px; }
   [data-view], [data-allpages] { display: none !important; }
+  .ep-user-name { display: none; }
   .ep-body { flex-direction: column-reverse; }
   .ep-side { width: 100%; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .ep-group, .ep-group:not(.open) .ep-thumbs { display: flex; }
@@ -427,7 +460,7 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 @media print {
   @page { size: A3 portrait; margin: 0; }
   body.ep { display: block; }
-  .ep-mast, .ep-toolbar, .ep-ticker, .ep-side, .ep-clip, .ep-arrow, .ep-share-dot, .ep-pop, .ep-sharebox, .ep-toast, .ep-foot, .ep-nav, .ep-nav-shade, .ep-cookies { display: none !important; }
+  .ep-mast, .ep-toolbar, .ep-ticker, .ep-side, .ep-clip, .ep-arrow, .ep-share-dot, .ep-pop, .ep-sharebox, .ep-toast, .ep-foot, .ep-nav, .ep-nav-shade, .ep-cookies, .ep-acc, .ep-acc-shade { display: none !important; }
   .ep-stage { display: block; padding: 0; overflow: visible; border: 0; }
   .ep-pages { display: block; }
   .ep-scale { display: block !important; width: auto !important; height: auto !important; }

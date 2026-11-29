@@ -12,7 +12,7 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <title>{{ . }} | The Daily Star ePaper</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;700&display=swap">
-  <link rel="stylesheet" href="/en/static/account.css?v=2">
+  <link rel="stylesheet" href="/en/static/account.css?v=3">
 </head>
 {{ end }}
 
@@ -134,6 +134,7 @@
         {{ else }}
         <a class="acc-btn acc-btn-wide" href="/epaper">Read today's ePaper</a>
         {{ end }}
+        <p class="acc-small"><a href="/epaper/profile">My profile</a> · <a href="/epaper/favourites">My favourite articles</a></p>
         <form method="post" action="/epaper/logout" class="acc-signout">
           <input type="hidden" name="_token" value="{{ .Token }}">
           <button type="submit" class="acc-link-btn">Sign out</button>
@@ -268,6 +269,147 @@
   </div>
   {{ else }}
   <p class="acc-lead">No notes yet: the AI editor works when an edition is laid out, at midnight.</p>
+  {{ end }}
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* A signed-in reader's own pages (readerpages.go): the links between
+     them, and back to the ePaper. Called with the page's name. */}}
+{{ define "acc_mynav" }}
+<nav class="acc-mynav" aria-label="Your account">
+  <a href="/epaper/profile"{{ if eq . "profile" }} aria-current="page"{{ end }}>My Profile</a>
+  <a href="/epaper/password"{{ if eq . "password" }} aria-current="page"{{ end }}>Change Password</a>
+  <a href="/epaper/favourites"{{ if eq . "favourites" }} aria-current="page"{{ end }}>My Favourite Articles</a>
+  <a href="/epaper" class="acc-mynav-back">Read the ePaper →</a>
+</nav>
+{{ end }}
+
+{{/* My Profile: who the reader is, their subscriptions, their details. */}}
+{{ define "en_ep_profile.html" }}{{ template "acc_head" "My profile" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-mid">
+  {{ template "acc_mynav" "profile" }}
+  <h1 class="acc-title">My profile</h1>
+  {{ template "acc_alerts" . }}
+  <div class="acc-prof">
+    <section class="acc-card acc-prof-id" aria-label="Your account">
+      <span class="acc-avatar" aria-hidden="true">{{ initial (or .Reader.Name .Reader.Email) }}</span>
+      <p class="acc-prof-name">{{ or .Reader.Name .Reader.Email }}</p>
+      <p class="acc-prof-mail">{{ .Reader.Email }}</p>
+      <dl class="acc-facts">
+        <dt>Member since</dt><dd>{{ .Since.Format "2 January 2006" }}</dd>
+        <dt>Signs in with</dt><dd>{{ range $i, $w := .Ways }}{{ if $i }}, {{ end }}{{ $w }}{{ else }}—{{ end }}</dd>
+        {{ with .Reader.Phone }}<dt>Mobile</dt><dd>{{ . }}</dd>{{ end }}
+        <dt>Favourite articles</dt><dd><a href="/epaper/favourites">{{ .FavCount }}</a></dd>
+      </dl>
+      <a class="acc-btn acc-btn-wide acc-btn-line" href="/epaper/password">Change Password</a>
+    </section>
+    <div class="acc-prof-main">
+      <section class="acc-card" aria-labelledby="sub-head">
+        <h2 class="acc-tab" id="sub-head">Subscription</h2>
+        {{ if .Sub }}<p class="acc-status acc-status-on">Your subscription runs until <b>{{ .Until.Format "2 January 2006" }}</b>.</p>
+        {{ else if .Paywall }}<p class="acc-status">You have no subscription running. Choose a plan to read the ePaper.</p>
+        {{ else }}<p class="acc-status">The ePaper is open to every reader on this copy.</p>{{ end }}
+        {{ with .Subs }}
+        <div class="acc-table">
+          <table class="acc-subs">
+            <thead><tr><th scope="col">Plan</th><th scope="col">From</th><th scope="col">Until</th><th scope="col">Paid</th></tr></thead>
+            <tbody>{{ range . }}<tr{{ if .Now }} class="acc-now"{{ end }}><td>{{ .Plan }}</td><td>{{ .From.Format "2 Jan 2006" }}</td><td>{{ .To.Format "2 Jan 2006" }}</td><td>{{ if .Amount }}{{ .Amount }} ৳{{ else }}—{{ end }}</td></tr>{{ end }}</tbody>
+          </table>
+        </div>
+        {{ end }}
+        <a class="acc-btn" href="/epaper/login#plans">{{ if .Sub }}Extend my subscription{{ else }}Choose a plan{{ end }}</a>
+      </section>
+      <section class="acc-card" aria-labelledby="det-head">
+        <h2 class="acc-tab" id="det-head">My details</h2>
+        <form method="post" action="/epaper/profile" class="acc-form" data-once novalidate>
+          <input type="hidden" name="_token" value="{{ .Token }}">
+          <label for="name">Full name</label>
+          <input type="text" id="name" name="name" autocomplete="name" required maxlength="120" value="{{ index .Form "Name" }}">
+          <label for="email">Email <span class="acc-opt">(your sign-in; it cannot be changed here)</span></label>
+          <input type="text" id="email" value="{{ .Reader.Email }}" readonly>
+          <label for="phone">Mobile number <span class="acc-opt">(optional)</span></label>
+          <input type="tel" id="phone" name="phone" autocomplete="tel" maxlength="20" placeholder="01XXXXXXXXX" value="{{ index .Form "Phone" }}">
+          <button type="submit" class="acc-btn acc-btn-wide" data-wait="Saving…">Save</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* Change Password. */}}
+{{ define "en_ep_password.html" }}{{ template "acc_head" "Change password" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-mid">
+  {{ template "acc_mynav" "password" }}
+  <div class="acc-narrow-in">
+    <h1 class="acc-title">Change password</h1>
+    {{ if not .HasPassword }}<p class="acc-lead">Your account signs in with Google or Facebook. Set a password to sign in with your email too.</p>{{ end }}
+    {{ template "acc_alerts" . }}
+    <form method="post" action="/epaper/password" class="acc-form acc-card" data-once novalidate>
+      <input type="hidden" name="_token" value="{{ .Token }}">
+      <input type="text" name="username" value="{{ .Reader.Email }}" autocomplete="username" hidden>
+      {{ if .HasPassword }}
+      <label for="current">Present password</label>
+      <input type="password" id="current" name="current" autocomplete="current-password" required autofocus data-pw>
+      {{ end }}
+      <label for="password">New password <span class="acc-opt">(at least 8 characters)</span></label>
+      <input type="password" id="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72" data-pw{{ if not .HasPassword }} autofocus{{ end }}>
+      <label for="password2">New password again</label>
+      <input type="password" id="password2" name="password2" autocomplete="new-password" required minlength="8" maxlength="72" data-pw>
+      <label class="acc-check"><input type="checkbox" data-show> Show Password</label>
+      <p class="acc-note">Any other browser signed in to your account will be signed out; this one stays signed in.</p>
+      <button type="submit" class="acc-btn acc-btn-wide" data-wait="Saving…">Change password</button>
+      {{ if .HasPassword }}<p class="acc-small"><a href="/epaper/forgot">Forgot your present password?</a></p>{{ end }}
+    </form>
+  </div>
+</main>
+{{ template "acc_foot" . }}
+</body>
+</html>
+{{ end }}
+
+{{/* My Favourite Articles: the stories saved with "Save as favourite". */}}
+{{ define "en_ep_favourites.html" }}{{ template "acc_head" "My favourite articles" }}
+<body class="acc">
+{{ template "acc_header" . }}
+<main class="acc-main acc-row acc-mid">
+  {{ template "acc_mynav" "favourites" }}
+  <h1 class="acc-title">My favourite articles</h1>
+  {{ template "acc_alerts" . }}
+  {{ with .Favs }}
+  <p class="acc-lead">{{ len . }} saved. Each opens on its page of its edition.</p>
+  <ul class="acc-favs">
+    {{ range . }}
+    <li class="acc-fav">
+      <a class="acc-fav-link" href="{{ .URL }}">
+        {{ if .Thumb }}<img src="{{ .Thumb }}" alt="" loading="lazy" onerror="this.remove()">{{ end }}
+        <span class="acc-fav-text"><b>{{ .Title }}</b><small>{{ .Day }} · Page {{ .PageName }}</small></span>
+      </a>
+      <form method="post" action="/epaper/fav/{{ .StoryID }}">
+        <input type="hidden" name="_token" value="{{ $.Token }}">
+        <input type="hidden" name="on" value="0">
+        <input type="hidden" name="back" value="1">
+        <button type="submit" class="acc-link-btn" aria-label="Remove: {{ .Title }}">Remove</button>
+      </form>
+    </li>
+    {{ end }}
+  </ul>
+  {{ else }}
+  <div class="acc-card acc-empty">
+    <p><b>No favourite articles yet.</b></p>
+    <p>In the ePaper's Text View, press <b>♡ Save as favourite</b> on a story to keep it here.</p>
+    <a class="acc-btn" href="/epaper">Read today's ePaper</a>
+  </div>
   {{ end }}
 </main>
 {{ template "acc_foot" . }}
