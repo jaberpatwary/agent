@@ -85,7 +85,7 @@ func TestReaderPagesDraw(t *testing.T) {
 		{"en_ep_favourites.html", base(map[string]any{"Favs": []favItem{}}),
 			[]string{"No favourite articles yet", "Save as favourite",
 				// The footer, as the Star's panel has it.
-				`class="acc-foot-menu"`, ">Privacy Policy<", ">About Us<", "© 2026 / thedailystar.net | Powered By:",
+				`class="acc-foot-menu"`, ">Privacy Policy<", ">About Us<", "© 2026 / thedailystar.net | Powered By: <span class=\"acc-copy-by\">Jaber Patwary</span>",
 				"Copyright: Any unauthorized use or reproduction of The Daily Star content"}},
 	} {
 		var b bytes.Buffer

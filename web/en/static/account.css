@@ -178,6 +178,7 @@ body.acc { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .acc-copy { color: #ccc; font: 12px/16px "Roboto", Arial, sans-serif; }
 .acc-copy p { margin: 0; }
 .acc-copy b { font-weight: 700; }
+.acc-copy-by { color: #fff; }
 @media (max-width: 767px) {
   .acc-foot-menu { padding: 20px 10px; }
   .acc-foot-menu nav { gap: 0; }
