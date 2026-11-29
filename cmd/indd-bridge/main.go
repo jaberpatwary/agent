@@ -38,7 +38,7 @@ var pageJSX string
 
 // The e-paper sites allowed to use the bridge: the copy run on this computer
 // only (the hosted portal has no Id button); -origins adds more.
-var defaultOrigins = "http://localhost:8081,http://127.0.0.1:8081"
+var defaultOrigins = "http://localhost:8082,http://127.0.0.1:8082"
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8095", "where to listen (keep it on 127.0.0.1)")

@@ -3,7 +3,7 @@
 The e-paper's **Id** button (in the tool bar) downloads the page on screen as
 an Adobe InDesign document (`.indd`). The button is there only when the
 e-paper is opened on the computer the portal runs on
-(`http://localhost:8081/epaper` or `127.0.0.1:8081`); the hosted site
+(`http://localhost:8082/epaper` or `127.0.0.1:8082`); the hosted site
 (bangla-news-portal.onrender.com) does not show it. Only InDesign itself can
 write a `.indd`, so the file is made on that Windows computer, by the
 InDesign installed there:
@@ -33,11 +33,11 @@ and drawn rules.
 3. Start it and keep it running while using the e-paper (double-click
    `indd-bridge.exe`, or start it from `start-indd-bridge.bat` in the Windows
    Startup folder to run it at sign-in).
-4. Open the e-paper on this computer (`http://localhost:8081/epaper`), go to
+4. Open the e-paper on this computer (`http://localhost:8082/epaper`), go to
    a page, press **Id**.
 
 Options: `-addr` (default `127.0.0.1:8095`), `-origins` (more e-paper sites
-allowed besides `http://localhost:8081` and `http://127.0.0.1:8081`),
+allowed besides `http://localhost:8082` and `http://127.0.0.1:8082`),
 `-save <folder>` (keep a copy of every file made).
 
 ## How long it takes

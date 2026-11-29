@@ -2,7 +2,7 @@ services:
   app:
     build: .
     ports:
-      - "8081:8080"
+      - "8082:8080"
     environment:
       PORT: "8080"
       DATABASE_URL: "postgres://postgres:postgres@db:5432/bangla_news?sslmode=disable"
@@ -59,7 +59,7 @@ services:
       EPAPER_PAYWALL: "${EPAPER_PAYWALL:-true}"
       EPAPER_PAYMENT: "${EPAPER_PAYMENT:-test}"
       # Optional, in .env: "Login with Google/Facebook" (their OAuth apps, the
-      # address back http://localhost:8081/epaper/auth/google/callback), and
+      # address back http://localhost:8082/epaper/auth/google/callback), and
       # the email that sends a forgotten password's link (else the link is
       # written in this container's log).
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"

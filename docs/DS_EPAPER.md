@@ -1,6 +1,6 @@
 # The Daily Star e-paper from the website (local only)
 
-The e-paper at `http://localhost:8081/epaper` can be made from The Daily
+The e-paper at `http://localhost:8082/epaper` can be made from The Daily
 Star's own website instead of the copy's sources. Every story the site
 published the day before is printed whole, on its desk's pages, set like the
 Star's printed pages (the page plans read from epbeta), ready at midnight.
@@ -65,7 +65,7 @@ Its work is kept (`ds_editor_notes`), so laying the edition out again asks
 it nothing. With no answer from the AI the edition is laid out by the rules
 alone. It is a few calls a night. `DS_AI_EDITOR=false` turns it off.
 
-Its notes are at `http://localhost:8081/epaper/editor` (this computer only;
+Its notes are at `http://localhost:8082/epaper/editor` (this computer only;
 also in the e-paper's menu).
 
 ## Checking an edition
@@ -90,7 +90,7 @@ subscription; `EPAPER_PAYWALL=false` in `.env` opens it to all.
 | Setting (`.env`) | What |
 |---|---|
 | `EPAPER_PAYMENT=test` | this copy has no payment gateway: a plan is taken by a test payment, no money taken |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Login with Google" (address back: `http://localhost:8081/epaper/auth/google/callback`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Login with Google" (address back: `http://localhost:8082/epaper/auth/google/callback`) |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | "Login with Facebook" (address back: `.../epaper/auth/facebook/callback`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | the email that sends a forgotten password's link; without it the link is written in the app's log (`docker compose logs app`) |
 

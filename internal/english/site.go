@@ -424,7 +424,7 @@ func (s *site) epaper(c *gin.Context) {
 var narrowNBSP = strings.NewReplacer(" ", " ")
 
 // onThisComputer tells whether the page was asked for by a browser on the
-// computer the portal runs on (http://localhost:8081, http://127.0.0.1:8081).
+// computer the portal runs on (http://localhost:8082, http://127.0.0.1:8082).
 // Only there does the e-paper have its Id button: the InDesign bridge that
 // button talks to runs on that computer (cmd/indd-bridge), and the hosted
 // site leaves it out. On Render (which sets RENDER=true) it is never shown,
