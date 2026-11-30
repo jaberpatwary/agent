@@ -11,13 +11,13 @@ func NotOpinion(a Article) bool { return a.Section != "opinion" }
 // Sub is a sub-section of The Daily Star's English site.
 type Sub struct{ Key, Label string }
 
-// Section is a top menu entry and its sub-sections, as on www.thedailystar.net.
+// Section is a top menu entry and its sub-Sections, as on www.thedailystar.net.
 type Section struct {
 	Key, Label string
 	Subs       []Sub
 }
 
-var sections = []Section{
+var Sections = []Section{
 	{"news", "News", []Sub{{"politics", "Politics"}, {"governance", "Governance"}, {"crime-justice", "Crime and Justice"}, {"accidents-and-fires", "Accidents and Fires"}, {"technology", "Technology"}, {"education", "Education"}, {"healthcare", "Healthcare"}, {"environment", "Environment"}, {"world", "World"}}},
 	{"opinion", "Opinion", []Sub{{"editorial", "Editorial"}, {"views", "Views"}, {"interviews", "Interviews"}, {"tribute", "Tribute"}}},
 	{"business", "Business", []Sub{{"economy", "Economy"}, {"agriculture", "Agriculture"}, {"industries", "Industry"}, {"startups", "Startups"}, {"global-economy", "Global Economy"}}},
@@ -29,7 +29,7 @@ var sections = []Section{
 	{"ds", "Ds+", []Sub{{"business-plus", "Business +"}, {"investigative-stories", "Investigative Stories"}, {"roundtables", "Roundtables"}, {"supplements", "Supplements"}, {"law-our-rights", "Law & Our Rights"}, {"my-dhaka", "My Dhaka"}}},
 }
 
-// sectionAliases: the site uses more than one address for some sections.
+// sectionAliases: the site uses more than one address for some Sections.
 var sectionAliases = map[string]string{"life-living": "lifestyle"}
 
 // subAliases maps the site's other sub-section addresses to ours.
@@ -39,7 +39,7 @@ func FindSection(key string) (Section, bool) {
 	if a, ok := sectionAliases[key]; ok {
 		key = a
 	}
-	for _, s := range sections {
+	for _, s := range Sections {
 		if s.Key == key {
 			return s, true
 		}
