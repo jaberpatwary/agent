@@ -45,6 +45,9 @@ go run ./backend/cmd/server        # http://localhost:8080/epaper (PORT to chang
 go test ./...
 ```
 
+Run one e-paper at a time on a database: two would both read the Star's
+site and lay out the same edition.
+
 A reader's account (the sign-in panel's), made by hand:
 
 ```
@@ -68,7 +71,8 @@ cd epaper && go run ./backend/cmd/epaperuser -login <name> -password <password>
 | `PORTAL_URL` | where its "Home" link goes (the portal, `http://localhost:8082`) |
 
 A `.env` in this folder, then the project's, is read when it runs without
-Docker.
+Docker (`.env.example` lists every setting); `docker compose` in this
+folder reads its `.env` too.
 
 ## Folders
 
