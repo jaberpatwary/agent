@@ -8,9 +8,7 @@ The news portal: one program, one Postgres database, one Docker project
 | The Bangla news portal (and its admin) | http://localhost:8082/ , /admin | [`bangla/`](bangla/README.md) |
 | The English portal | http://localhost:8082/en/ | [`english/`](english/README.md) |
 
-What the two portals use is in [`shared/`](shared/README.md). Their
-"E-paper" links (`/epaper`) go to the address in `EPAPER_URL`
-(http://localhost:8083 here).
+What the two portals use is in [`shared/`](shared/README.md).
 
 ## The folders
 
@@ -65,5 +63,4 @@ Settings are in `.env` (see `.env.example`); never commit `.env`.
 
 Render builds the `Dockerfile` from the `main` branch. Its n8n service is
 built from `bangla/n8n` (it was `n8n/` before this layout: change the
-service's root directory on Render when this layout reaches `main`), and
-`EPAPER_URL` must be set there to the hosted e-paper's address.
+service's root directory on Render when this layout reaches `main`).

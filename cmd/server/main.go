@@ -100,8 +100,7 @@ func main() {
 	}
 	router := handler.NewRouter(authUC, publicH, adminH, n8nH, cfg.ImageStorageDir, imageBackup)
 	// The English portal (/en), with its own tables, pages and routes
-	// (english/); the Bangla portal above is unchanged. The portals'
-	// "E-paper" links go to the e-paper, a site of its own (sites.go).
+	// (english/); the Bangla portal above is unchanged.
 	ingest, err := startEnglish(router, db, cfg, imageBackup)
 	if err != nil {
 		log.Printf("[main] the English portal not started: %v", err)
@@ -109,7 +108,6 @@ func main() {
 	if ingest != nil {
 		ingest.Start(cronCtx)
 	}
-	mountEpaperLink(router)
 	if controlToken := os.Getenv("AUTONEWS_CONTROL_TOKEN"); controlToken != "" {
 		router.POST("/_control/shutdown", func(c *gin.Context) {
 			host, _, err := net.SplitHostPort(c.Request.RemoteAddr)

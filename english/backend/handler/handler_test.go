@@ -76,7 +76,7 @@ func TestEveryPageDraws(t *testing.T) {
 	all := sampleStories()
 	portal := usecase.NewPortal(memRepo{all: all})
 	home := draw(t, "en_home.html", map[string]any{"Blocks": portal.Home()})
-	for _, want := range []string{"news-section-layout-40", "Top News", "/en/article/", "/en/static/swallow.css", "site-nav-header", "/epaper", "site-footer"} {
+	for _, want := range []string{"news-section-layout-40", "Top News", "/en/article/", "/en/static/swallow.css", "site-nav-header", "site-footer"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home lacks %q", want)
 		}

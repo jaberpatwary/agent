@@ -53,8 +53,6 @@ func mapHref(h string) string {
 	switch {
 	case strings.Contains(h, "bangla.thedailystar.net"):
 		return "/"
-	case strings.Contains(h, "epaper.thedailystar.net"):
-		return "/epaper"
 	case h == "/":
 		return "/en/"
 	case h == "/todays-news" || h == "/top-news":
@@ -73,10 +71,10 @@ func mapHref(h string) string {
 	return h
 }
 
-// clean drops ads, scripts and sign-in links, and re-points links.
+// clean drops ads, scripts, sign-in and e-paper links, and re-points links.
 func clean(s *goquery.Selection) {
 	s.Find(".block-dfp-block, script, noscript, iframe, style").Remove()
-	s.Find("a[href*='registration'], a[href*='login'], a[href*='signin']").Each(func(_ int, a *goquery.Selection) {
+	s.Find("a[href*='registration'], a[href*='login'], a[href*='signin'], a[href*='epaper.thedailystar.net']").Each(func(_ int, a *goquery.Selection) {
 		if li := a.Closest("li"); li.Length() > 0 {
 			li.Remove()
 		} else {
@@ -88,8 +86,8 @@ func clean(s *goquery.Selection) {
 	s.Find("a[href]").Each(func(_ int, a *goquery.Selection) {
 		href := mapHref(attr(a, "href"))
 		a.SetAttr("href", href)
-		// The portal's own pages (বাংলা, E-paper, Today's News) open in the
-		// same tab: a new window would be taken over by the installed app.
+		// The portal's own pages (বাংলা, Today's News) open in the same tab:
+		// a new window would be taken over by the installed app.
 		if strings.HasPrefix(href, "/") {
 			a.RemoveAttr("target")
 			a.RemoveAttr("rel")

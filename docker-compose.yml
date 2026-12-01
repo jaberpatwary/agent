@@ -39,9 +39,6 @@ services:
       # the hosted site uses.
       EN_WORKER: "${EN_WORKER:-true}"
       EN_DAILY_REWRITES: "${EN_DAILY_REWRITES:--1}"
-      # Where the portals' "E-paper" links go (/epaper): the e-paper, a site
-      # of its own.
-      EPAPER_URL: "${EPAPER_URL:-http://localhost:8083}"
       # Shared secret for /api/n8n/* (set in .env). Empty disables that API.
       N8N_API_KEY: "${N8N_API_KEY:-}"
       APP_ENV: "development"

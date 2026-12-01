@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -51,19 +50,4 @@ func startEnglish(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagest
 	}
 	log.Printf("[en] English feeds are read every 20 minutes (%d rewrites a day)", rewrites)
 	return enusecase.NewIngest(articles, rss.NewClient(), images, ai.NewGateway(cfg), rewrites), nil
-}
-
-// mountEpaperLink sends /epaper, and every address under it, to the
-// e-paper, a site of its own at EPAPER_URL (http://localhost:8083 by
-// default), so the portals' "E-paper" links keep working. Nothing of the
-// e-paper is in this project.
-func mountEpaperLink(r *gin.Engine) {
-	base := strings.TrimRight(strings.TrimSpace(os.Getenv("EPAPER_URL")), "/")
-	if base == "" {
-		base = "http://localhost:8083"
-	}
-	to := func(c *gin.Context) { c.Redirect(http.StatusFound, base+c.Request.URL.RequestURI()) }
-	r.GET("/epaper", to)
-	r.GET("/epaper/*path", to)
-	log.Printf("[main] /epaper links go to %s", base)
 }
