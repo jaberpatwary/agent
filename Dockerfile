@@ -25,11 +25,12 @@ WORKDIR /app
 # Binary
 COPY --from=builder /app/server /app/server
 
-# Each portal's pages and files must ship with the binary, at the same paths
+# Each site's pages and files must ship with the binary, at the same paths
 # (html/template loads them from disk at startup): bangla/frontend,
-# english/frontend.
+# english/frontend, epaper/frontend.
 COPY --from=builder /app/bangla/frontend ./bangla/frontend
 COPY --from=builder /app/english/frontend ./english/frontend
+COPY --from=builder /app/epaper/frontend ./epaper/frontend
 
 # Photos of the stories already published. Hosts without a persistent disk
 # (Render free) would otherwise lose every cached photo on each deploy.

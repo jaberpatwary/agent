@@ -99,11 +99,14 @@ func main() {
 		log.Println("[main] n8n API enabled at /api/n8n and /api/agent")
 	}
 	router := handler.NewRouter(authUC, publicH, adminH, n8nH, cfg.ImageStorageDir, imageBackup)
-	// The English portal (/en), with its own tables, pages and routes
-	// (english/); the Bangla portal above is unchanged.
+	// The English portal (/en) and the e-paper (/epaper), each with its own
+	// tables, pages and routes (english/, epaper/); the Bangla portal above
+	// is unchanged.
 	ingest, err := startEnglish(router, db, cfg, imageBackup)
 	if err != nil {
 		log.Printf("[main] the English portal not started: %v", err)
+	} else if err := startEpaper(router, db, ingest); err != nil {
+		log.Printf("[main] the e-paper not started: %v", err)
 	}
 	if ingest != nil {
 		ingest.Start(cronCtx)

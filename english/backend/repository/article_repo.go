@@ -34,6 +34,7 @@ type ArticleRepository interface {
 	TitleSince(title string, since time.Time) bool
 	Create(a *domain.Article) error
 	RewrittenSince(t time.Time) int64
+	SetRewrite(id uuid.UUID, title, content, summary string) error
 	SportsAndBusiness() []domain.Article
 	SetSection(id uuid.UUID, section, sub string) error
 }
@@ -141,6 +142,14 @@ func (r *articleRepository) RewrittenSince(t time.Time) int64 {
 	var n int64
 	r.db.Model(&domain.Article{}).Where("rewritten_at > ? OR (rewritten_at IS NULL AND rewritten AND created_at > ?)", t, t).Count(&n)
 	return n
+}
+
+func (r *articleRepository) SetRewrite(id uuid.UUID, title, content, summary string) error {
+	upd := map[string]any{"title": title, "content": content, "rewritten": true, "rewritten_at": time.Now()}
+	if summary != "" {
+		upd["summary"] = summary
+	}
+	return r.db.Model(&domain.Article{}).Where("id = ?", id).Updates(upd).Error
 }
 
 func (r *articleRepository) SportsAndBusiness() []domain.Article {

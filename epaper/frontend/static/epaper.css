@@ -1,0 +1,381 @@
+/* The Daily Star E-Paper (Dhaka Edition): masthead, tool bar, breaking news,
+   page list, the page, and the story clip beside it. */
+/* The printed paper's type: Denton for headlines and decks (the Star's own
+   face, vendored with the English site), a Times face for the text. */
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Light.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Light.woff) format("woff"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Regular.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Regular.woff) format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Medium.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Medium.woff) format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "DS Denton"; src: url(/epaper/static/fonts/DentonCondensed-Bold.woff2) format("woff2"), url(/epaper/static/fonts/DentonCondensed-Bold.woff) format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+:root {
+  --blue: #1a73e8; --blue-btn: #2a8ff7; --red: #d0021b; --red-dark: #b00016; --motto: #e8541c;
+  --ink: #111; --text: #333; --muted: #6b6b6b; --line: #dcdcdc; --side: #4b4b4b; --side-head: #3a3a3a;
+  --tools: #dedede; --ticker: #f1f1f1; --stage: #ffffff; --green: #4caf50; --paper: #fff;
+  --ui: "Fira Sans", "Segoe UI", system-ui, sans-serif;
+  --hed: "DS Denton", "Denton Condensed Test", Georgia, serif; --body: Tinos, "Times New Roman", Times, serif;
+  --rule: #8a8a8a; --brief: #19a2c6;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+/* The window scrolls, as on the Star's e-paper: the masthead goes up out of
+   view and the tool bar and breaking news stay at the top. */
+body.ep { font-family: var(--ui); color: var(--text); background: #fff; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ep-blue { color: var(--blue); }
+.ep-fill { fill: currentColor; stroke: none; }
+
+/* Masthead */
+.ep-mast { flex: none; padding: 18px 20px 10px; background: #fff; }
+.ep-logo img { width: 312px; max-width: 70vw; height: auto; display: block; }
+.ep-motto { margin: 2px 0 0 38px; color: var(--motto); font-size: 15px; letter-spacing: .01em; }
+
+/* Tool bar */
+.ep-toolbar { position: relative; z-index: 31; display: flex; align-items: center; gap: 0; height: 35px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 6px; background: #fff; white-space: nowrap; }
+.ep-logo-sm { display: none; align-items: center; height: 100%; padding: 0 12px 0 6px; }
+.ep-logo-sm img { width: 103px; height: 21px; display: block; }
+body.ep-sticky .ep-toolbar { position: fixed; top: 0; left: 0; right: 0; }
+body.ep-sticky .ep-logo-sm { display: inline-flex; }
+body.ep-sticky .ep-home { display: none; }
+.ep-ico { background: none; border: 0; padding: 0 9px; height: 100%; display: inline-flex; align-items: center; cursor: pointer; color: var(--blue); }
+.ep-ico:hover { background: #f2f6fd; }
+.ep-ico[data-full] { color: #222; }
+/* InDesign's own mark: "Id" in pink on plum. */
+.ep-indd-ico { display: inline-block; width: 22px; height: 20px; border-radius: 3px; background: #49021f; color: #ff3366; font: 700 12px/20px var(--ui); text-align: center; letter-spacing: -.02em; }
+.ep-indd.busy .ep-indd-ico { opacity: .45; }
+.ep-help { max-width: 560px; font: 15px/1.55 var(--ui); color: #222; }
+.ep-help h2 { font-size: 20px; margin: 0 0 10px; }
+.ep-help code { background: #f2f2f2; padding: 1px 5px; border-radius: 3px; }
+/* The view in use is greyed; the other one is the blue button to switch. */
+.ep-ico.ep-view { color: var(--blue); }
+.ep-ico.ep-view.on { color: #b8c4d6; cursor: default; background: none; }
+.ep-tb { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; height: 100%; color: #222; text-decoration: none; font-size: 15px; position: relative; }
+.ep-tb:hover { background: #f6f6f6; }
+.ep-sep { width: 1px; height: 20px; background: #c9c9c9; flex: none; }
+.ep-date { cursor: pointer; }
+.ep-date input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.ep-edition button { background: none; border: 0; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 0; }
+.ep-menu { position: absolute; top: 34px; left: 0; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 12px rgba(0,0,0,.15); z-index: 30; min-width: 170px; }
+.ep-menu[hidden] { display: none; }
+.ep-menu a { display: block; padding: 9px 14px; color: #222; text-decoration: none; }
+.ep-menu a.on { color: var(--blue); font-weight: 600; }
+.ep-pagesel select { border: 0; background: transparent; font: 15px var(--ui); color: #222; cursor: pointer; padding: 4px 2px; -webkit-appearance: none; appearance: none; min-width: 120px; }
+.ep-pagesel select:focus { outline: 0; }
+.ep-right { margin-left: auto; display: flex; align-items: center; height: 100%; }
+.ep-search { position: relative; display: flex; align-items: center; border-bottom: 1px solid #bbb; margin-right: 12px; }
+.ep-search input { border: 0; outline: 0; font: 15px var(--ui); padding: 5px 6px; width: 150px; background: transparent; }
+.ep-results { position: absolute; top: 34px; right: 0; width: 360px; max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.18); z-index: 30; white-space: normal; }
+.ep-results[hidden] { display: none; }
+.ep-results button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #eee; background: #fff; padding: 9px 12px; cursor: pointer; font: 14px var(--ui); color: #222; }
+.ep-results button small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; text-transform: uppercase; }
+.ep-results button:hover { background: #f2f6fd; }
+.ep-results p { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.ep-user { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; font-size: 15px; color: #222; }
+
+/* Breaking news */
+.ep-ticker { position: relative; z-index: 30; display: flex; align-items: stretch; height: 35px; background: var(--ticker); overflow: hidden; }
+body.ep-sticky .ep-ticker { position: fixed; top: 35px; left: 0; right: 0; }
+body.ep-sticky .ep-body, body.ep-sticky .ep-empty { margin-top: 70px; }
+body.ep-sticky .ep-faq { margin-top: 35px; }
+.ep-ticker-label { flex: none; background: var(--red); color: #fff; font-weight: 600; font-size: 16px; display: flex; align-items: center; padding: 0 12px 0 11px; }
+.ep-ticker-track { flex: 1; overflow: hidden; display: flex; align-items: center; }
+.ep-ticker-run { display: inline-flex; gap: 64px; white-space: nowrap; animation: ep-ticker 90s linear infinite; padding-left: 24px; }
+.ep-ticker-run a { color: #222; text-decoration: none; font-size: 17px; }
+.ep-ticker-run a:hover { text-decoration: underline; }
+.ep-ticker:hover .ep-ticker-run { animation-play-state: paused; }
+@keyframes ep-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ep-ticker-run { animation: none; } }
+
+/* Body */
+.ep-body { display: flex; align-items: stretch; }
+/* The page list: the Dhaka Edition and each supplement fold open and shut */
+.ep-side { flex: none; width: 150px; background: #505050; color: #fff; display: flex; flex-direction: column; }
+.ep-group { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid #5c5c5c; }
+.ep-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 7px; background: var(--side-head); font-weight: 600; font-size: 15px; }
+.ep-side-head button { width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; color: var(--side-head); font: 700 15px/18px var(--ui); padding: 0; cursor: pointer; }
+.ep-side-head button::before { content: "+"; }
+.ep-group.open .ep-side-head button::before { content: "−"; }
+.ep-group:not(.open) .ep-thumbs { display: none; }
+/* The open list is 1060 high and scrolls on its own, as the Star's does. */
+.ep-thumbs { position: relative; max-height: 1060px; overflow-y: auto; padding: 10px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.ep-thumb { background: none; border: 0; padding: 0; cursor: pointer; text-align: center; color: #fff; }
+.ep-thumb-box { width: 86px; height: 130px; overflow: hidden; position: relative; background: #fff; outline: 3px solid transparent; margin: 0 auto; }
+.ep-thumb.on .ep-thumb-box { outline-color: #6aa9ff; }
+.ep-thumb-box .np-page { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; box-shadow: none; }
+.ep-thumb span { display: block; font-size: 12px; margin-top: 5px; text-transform: uppercase; }
+
+.ep-stage { flex: 1; min-width: 0; position: relative; background: var(--stage); display: flex; justify-content: center; align-items: flex-start; padding: 22px 0 24px; }
+.ep-clipview .ep-stage { flex: 0 0 auto; border-right: 1px solid var(--line); }
+.ep-pages { display: flex; gap: 10px; }
+.ep-scale { flex: none; position: relative; }
+/* The arrows stay at one height in the window while the page scrolls. */
+.ep-arrow { position: fixed; top: 42vh; width: 22px; height: 36px; border: 0; background: var(--blue-btn); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; z-index: 5; }
+.ep-arrow[hidden] { display: none; }
+.ep-arrow svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.ep-arrow-left { left: 9px; }
+.ep-arrow-right { right: 9px; }
+.ep-ico.on { background: #e8f0fd; }
+.ep-share-dot { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 6; padding: 0; }
+.ep-share-dot svg { width: 17px; height: 17px; fill: #fff; stroke: #fff; stroke-width: 1.4; }
+.ep-page-share { top: 14px; right: -2px; }
+
+/* The story beside the page */
+.ep-clip { display: none; flex: 1; min-width: 0; position: relative; flex-direction: column; background: #fff; }
+.ep-clip-tools { position: sticky; top: 0; z-index: 6; }
+body.ep-sticky .ep-clip-tools { top: 70px; }
+.ep-clipview .ep-clip { display: flex; }
+.ep-clip-tools { flex: none; display: flex; background: var(--tools); }
+.ep-clip-tools button { flex: 1; background: none; border: 0; padding: 6px 4px 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--blue); font: 13px var(--ui); }
+.ep-clip-tools button span { color: #444; }
+.ep-clip-tools button.on, .ep-clip-tools button[disabled] { opacity: .45; cursor: default; }
+.ep-clip-tools button:not([disabled]):not(.on):hover { background: #d2d2d2; }
+.ep-clip-tools svg { width: 20px; height: 20px; }
+.ep-clip-tools button[data-listen] svg circle { color: var(--blue); }
+.ep-clip-body { flex: 1; padding: 30px 64px 30px 50px; }
+.ep-clip-share { top: 66px; right: 30px; }
+/* Text View, as The Daily Star's e-paper sets a story: a big serif headline,
+   the deck, the picture, the byline with a bar, then the text. */
+/* Measured on epbeta.thedailystar.net: headline 36/54px bold, deck 20/30px,
+   byline and text 16/24px, paragraphs 16px apart, all #303030. */
+.ep-read { max-width: 760px; font-family: "Times New Roman", Tinos, Times, serif; color: #303030; --fs: 16px; }
+.ep-read h2 { font-size: calc(var(--fs) * 2.25); font-weight: 700; line-height: 1.5; margin: 0 0 15px; color: #303030; }
+.ep-read .ep-intro { font-size: calc(var(--fs) * 1.25); line-height: 1.5; margin: 0 0 15px; color: #303030; }
+.ep-read figure { margin: 0 0 18px; }
+.ep-read figure img { width: 100%; height: auto; display: block; }
+.ep-read figcaption { font-size: var(--fs); font-weight: 700; line-height: 1.5; color: #303030; margin-top: 8px; }
+.ep-read .ep-byline { font-size: var(--fs); font-weight: 700; text-transform: uppercase; border-left: 4px solid #303030; padding-left: 10px; line-height: 1.1; margin: 0 0 16px; }
+.ep-read .ep-text p { font-size: var(--fs); line-height: 1.5; margin: 0 0 16px; }
+.ep-read .ep-source { font: 14px var(--ui); color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; }
+.ep-read hr { border: 0; border-top: 2px solid #222; margin: 28px 0 18px; }
+
+/* A printed page, in the paper's own units (1008 x 1548 broadsheet, 792 x
+   1008 tabloid), scaled to the stage by epaper.js. Its boxes stand where the
+   Star's own page plan puts them; the type is the paper's: Denton heads,
+   bold and light, light decks, and a Times text of 9.2 on 9.8 in columns of
+   145 with 14 between, as measured on epbeta.thedailystar.net (Nov 2026). */
+.np-page { position: relative; overflow: hidden; background: var(--paper); color: #111; box-shadow: 0 0 0 1px #d4d4d4; font-family: var(--body); transform-origin: 0 0; }
+.np-page img[src$="logo.svg"] { filter: brightness(0); }
+.np-page p { margin: 0; }
+
+/* Front: the date over the nameplate, "Your right to know" and the edition
+   beside it, and the line of particulars between rules. */
+.np-mast { position: absolute; left: 36px; right: 36px; top: 0; height: 196px; }
+.np-topline { position: absolute; left: 0; right: 0; top: 31px; text-align: center; font: 700 11.6px/1 var(--body); letter-spacing: .01em; }
+.np-mast-logo { position: absolute; left: 50%; top: 52px; width: 560px; height: auto; transform: translateX(-50%); }
+.np-rtk { position: absolute; left: 274px; top: 63px; font: 700 9.6px/1.05 var(--body); color: #1f6bb5; letter-spacing: .01em; }
+.np-edition { position: absolute; left: 681px; top: 75px; font: 700 7.4px/1.2 var(--body); letter-spacing: .02em; border-top: 1px solid #111; border-bottom: 1px solid #111; }
+.np-dateline { position: absolute; left: 0; right: 0; top: 171px; display: flex; justify-content: space-between; border-top: 1px solid #111; border-bottom: 1px solid #111; padding: 4px 10px 3px; font: 700 8.6px/1 var(--body); letter-spacing: .01em; }
+.np-url { color: #1f6bb5; }
+
+/* Inside pages: the Star's S and the section, the date and nameplate, the
+   page number behind a double rule, a rule under all. */
+/* The four teasers under the front page's particulars, as the paper sets
+   them (B1, P3, P5, P11): the page in heavy condensed type, a red bar, two
+   lines of capitals. */
+.np-teasers { position: absolute; left: 0; right: 0; top: 199px; height: 36px; display: flex; justify-content: space-between; gap: 20px; }
+.np-teaser { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 9px; color: #111; text-decoration: none; cursor: pointer; }
+.np-teaser b { flex: none; font: 700 37px/1 "Fira Sans Extra Condensed", "Arial Narrow", sans-serif; letter-spacing: -.01em; }
+.np-teaser span { border-left: 3px solid #e2231a; padding-left: 9px; font: 700 13.4px/1.02 "Fira Sans Extra Condensed", "Arial Narrow", sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-height: 2.04em; }
+.np-teaser:hover span { color: #1f6bb5; }
+/* The box beside the Business nameplate: a page inside, with its photo. */
+.np-bizteaser { position: absolute; left: 783px; top: 58px; width: 189px; height: 86px; display: flex; align-items: center; gap: 7px; border-top: 1px solid #999; border-bottom: 1px solid #999; color: #111; text-decoration: none; cursor: pointer; }
+.np-bt-img { position: relative; flex: none; width: 92px; height: 70px; overflow: hidden; background: #b71c1c; }
+.np-bt-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-bt-img b { position: absolute; right: 4px; bottom: 1px; font: 700 28px/1 "Fira Sans Extra Condensed", "Arial Narrow", sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.np-bt-head { font: 700 11.6px/1.06 "Fira Sans Extra Condensed", "Arial Narrow", sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.np-folio { position: absolute; left: 36px; right: 36px; top: 30px; height: 58px; display: flex; align-items: flex-end; gap: 14px; border-bottom: 1px solid #111; padding-bottom: 5px; }
+.np-folio-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; font: 400 51px/1 var(--body); letter-spacing: -.005em; white-space: nowrap; }
+.np-emblem { height: 50px; width: auto; flex: none; }
+.np-folio-date { text-align: right; font: 700 9.4px/1.2 var(--body); letter-spacing: -.01em; padding-bottom: 2px; }
+.np-folio-date img { height: 12px; width: auto; display: inline-block; margin-top: 1px; }
+.np-folio-no { font: 400 56px/.9 var(--body); border-left: 3px double #111; padding-left: 16px; min-width: 52px; text-align: center; }
+/* The editorial page: the nameplate and founder editor over its leaders. */
+.np-folio-ed { left: 290px; }
+.np-edmast { position: absolute; left: 36px; top: 36px; width: 236px; border-bottom: 1px solid #111; padding-bottom: 6px; }
+.np-edmast img { height: 29px; width: auto; display: block; }
+.np-edmast span { display: block; margin-top: 6px; font: 400 8.8px/1 var(--body); letter-spacing: .02em; color: #333; }
+.np-edmast b { color: #111; }
+/* The back page: the number first, the nameplate at the right. */
+.np-folio-back { align-items: center; height: 40px; gap: 20px; padding-bottom: 4px; }
+.np-folio-back .np-folio-no { order: -1; border: 0; padding: 0; min-width: 0; font-size: 34px; }
+.np-folio-back .np-folio-date { flex: 1; text-align: left; font-size: 9px; padding: 0; }
+.np-folio-logo { height: 26px; width: auto; }
+/* Sport: its name huge in green. */
+.np-sportmast { position: absolute; left: 36px; top: 18px; width: 600px; height: 128px; }
+.np-sportmast .np-emblem { position: absolute; left: 0; top: 12px; }
+.np-sport-date { position: absolute; left: 124px; top: 12px; font: 700 9.2px/1 var(--body); }
+.np-sport-name { position: absolute; left: 30px; top: 20px; font: 700 128px/1 var(--hed); color: #009084; letter-spacing: -.02em; }
+/* Business: its nameplate in blue on its front, a "B2" folio inside. */
+.np-bizmast { position: absolute; left: 36px; top: 16px; width: 650px; height: 170px; }
+.np-bizmast .np-emblem { position: absolute; left: 0; top: 16px; height: 56px; }
+.np-biz-date { font: 700 9.2px/1.25 var(--body); }
+.np-bizmast .np-biz-date { position: absolute; left: 316px; top: 18px; text-align: right; }
+.np-biz-date span { font-weight: 400; }
+.np-bizmast .np-biz-name { position: absolute; left: 34px; top: 26px; font: 700 150px/1 var(--hed); color: #0a6eb4; letter-spacing: -.02em; }
+.np-bizfolio { position: absolute; left: 36px; right: 36px; top: 34px; height: 64px; display: flex; align-items: flex-end; gap: 18px; border-bottom: 4px double #111; padding-bottom: 6px; }
+.np-biz-no { font: 700 46px/.9 var(--hed); }
+.np-biz-no b { color: #0a6eb4; }
+.np-bizfolio .np-biz-date { font-size: 8.6px; }
+.np-bizfolio .np-biz-date img { height: 11px; width: auto; display: block; margin-top: 2px; }
+.np-bizfolio .np-biz-name { margin-left: auto; display: flex; align-items: center; gap: 2px; font: 700 64px/.9 var(--hed); color: #0a6eb4; letter-spacing: -.015em; }
+.np-bizfolio .np-emblem { height: 38px; align-self: flex-start; }
+/* A tabloid supplement's folio: the page number and the supplement's name. */
+.np-tabfolio { position: absolute; left: 40px; right: 40px; top: 22px; display: flex; align-items: baseline; gap: 10px; font: 700 18px/1 var(--hed); }
+.np-tab-name b { font-weight: 700; letter-spacing: .02em; }
+.np-tab-name i { font-weight: 300; }
+.np-tab-date { margin-left: auto; font: 700 8px var(--body); }
+
+/* A box: tinted under the pointer and while open beside the page, as on
+   the Star's e-paper. */
+.np-box { position: absolute; overflow: hidden; cursor: pointer; outline: none; background: #fff; }
+.np-box:hover, .np-box:focus, .np-bitem:hover { box-shadow: inset 0 0 0 3000px rgba(255, 0, 0, .2); }
+.ep-clipview .np-box.sel, .ep-clipview .np-bitem.sel { box-shadow: inset 0 0 0 3000px rgba(255, 0, 0, .14); }
+.np-empty { display: none; }
+.np-rule { position: absolute; z-index: 3000; width: 0; border-left: 1px solid #a7a7a7; pointer-events: none; }
+.np-head { position: absolute; left: 0; top: 0; width: 100%; }
+.np-head h3 { margin: 0; font: 700 var(--hs, 24px)/1.02 var(--hed); letter-spacing: -.004em; color: #111; }
+.np-light .np-head h3 { font-weight: 300; }
+.np-kicker { font: 700 10.4px/1 var(--body); text-transform: uppercase; letter-spacing: .01em; margin-bottom: 3px !important; }
+.np-deck { margin-top: 3px !important; font: 300 calc(var(--hs, 24px) * .5)/1.1 var(--hed); color: #1a1a1a; }
+.np-lead .np-deck { font-size: calc(var(--hs, 24px) * .42); }
+.np-byline { margin-top: 6px !important; font: 700 7.4px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; border-left: 2.5px solid #111; padding: 1px 0 0 4px; }
+.np-from { margin-top: 3px !important; font: 700 6.6px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; }
+.np-col { position: absolute; overflow: hidden; font: 400 calc(9.2px * var(--ts, 1))/calc(9.8px * var(--ts, 1)) var(--body); color: #1a1a1a; text-align: justify; hyphens: auto; -webkit-hyphens: auto; font-kerning: normal; }
+.np-col p { text-indent: 1.05em; }
+.np-col p.np-first, .np-col p.np-cont { text-indent: 0; }
+.np-col p.np-split { text-align-last: justify; }
+.np-col p.np-sub { font-weight: 700; text-indent: 0; }
+.np-see { position: absolute; font: 700 6.6px/9.8px var(--body); text-align: right; text-transform: uppercase; letter-spacing: .02em; }
+.np-pic { position: absolute; margin: 0; }
+.np-pic img { width: 100%; height: calc(100% - 10px); object-fit: cover; display: block; }
+.np-pic figcaption { font: 700 5.8px/10px var(--body); text-align: right; letter-spacing: .02em; }
+/* A news photo: the picture, its caption in bold, the credit. */
+.np-k-photo .np-pic img { height: 100%; }
+.np-caption { position: absolute; left: 0; right: 0; font: 700 8.6px/10px var(--body); color: #111; }
+.np-credit { position: absolute; right: 0; font: 700 5.8px/9px var(--body); text-transform: uppercase; letter-spacing: .02em; }
+/* IN BRIEF: a ribbon over the column, a bold head over each item. */
+.np-brief-head { position: absolute; left: 0; right: 0; top: 0; height: 22px; display: flex; align-items: center; justify-content: center; }
+.np-brief-head::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #444; }
+.np-brief-head span { position: relative; background: var(--brief); color: #fff; font: 700 10px/1 var(--body); letter-spacing: .28em; padding: 5px 16px 4px 19px; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%); }
+.np-page[data-name="INTERNATIONAL"] { --brief: #7a5aa8; }
+.np-page[data-name="SPORT"] { --brief: #009084; }
+.np-page[data-group="Business"] { --brief: #0a6eb4; }
+.np-bitem { padding-bottom: 6px; }
+/* A story set under another in its box, under its own headline. */
+.np-stackhead { border-top: 1px solid #111; padding-top: 5px; margin-top: 7px; cursor: pointer; }
+.np-col > .np-stackhead:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.np-stackhead h4 { margin: 0 0 4px; font: 700 calc(16px * var(--ts, 1))/1.04 var(--hed); color: #111; text-align: left; }
+/* Its photo, the column's width. */
+.np-stackfig { margin: 0 0 5px; }
+.np-stackfig img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.np-bitem h4 { margin: 3px 0 2px; font: 700 calc(11.6px * var(--ts, 1))/1.04 var(--hed); color: #111; }
+.np-bitem p { text-indent: 0; }
+/* A quote: bold, under the Star's blue square. */
+.np-quote { position: absolute; inset: 0; margin: 0; display: flex; flex-direction: column; justify-content: center; text-align: center; font: 700 18px/1.12 var(--hed); color: #111; padding: 14px 4px 0; }
+.np-quote::before { content: ""; width: 9px; height: 9px; background: #1f6bb5; align-self: center; margin-bottom: 8px; flex: none; }
+/* The editorial page's imprint at its foot. */
+.np-imprint { position: absolute; left: 36px; right: 36px; top: 1516px; display: flex; border-top: 1px solid #9a9a9a; padding-top: 6px; font: 400 6.9px/1.2 var(--body); color: #555; }
+.np-imprint span { flex: 1 1 auto; padding: 0 8px; border-left: 1px solid #111; }
+.np-imprint span:first-child { border-left: 0; padding-left: 0; flex: none; }
+.np-imprint b { color: #111; }
+/* Until the text is set, the page shows no half-set boxes. */
+body:not(.ep-set) .np-box .np-head { visibility: hidden; }
+
+/* All pages at once */
+.ep-allpages .ep-pages { flex-wrap: wrap; gap: 18px; justify-content: center; width: 100%; }
+.ep-allpages .ep-stage { flex: 1; }
+.ep-allpages .ep-clip, .ep-allpages .ep-page-share { display: none; }
+.ep-allpages .ep-scale { cursor: pointer; }
+.ep-allpages .np-page:hover { box-shadow: 0 0 0 4px #6aa9ff; }
+.ep-allpages .np-box { pointer-events: none; }
+
+/* Full view and sharing */
+.ep-pop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
+.ep-pop[hidden] { display: none; }
+.ep-pop-box { position: relative; background: #fff; width: min(960px, 100%); max-height: 92vh; overflow-y: auto; padding: 30px 36px; }
+.ep-pop-close { position: absolute; top: 6px; right: 12px; border: 0; background: none; font-size: 30px; cursor: pointer; }
+.ep-sharebox { position: fixed; z-index: 45; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.18); display: flex; flex-direction: column; min-width: 150px; }
+.ep-sharebox[hidden] { display: none; }
+.ep-sharebox a, .ep-sharebox button { font: 14px var(--ui); padding: 9px 14px; color: #222; text-decoration: none; text-align: left; background: none; border: 0; cursor: pointer; }
+.ep-sharebox a:hover, .ep-sharebox button:hover { background: #f2f6fd; }
+.ep-toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: #222; color: #fff; font: 14px var(--ui); padding: 9px 16px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
+.ep-toast.show { opacity: 1; }
+.ep-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; border-top: 1px solid var(--line); }
+.ep-sharebox a, .ep-sharebox button { display: flex; align-items: center; gap: 10px; }
+.ep-sharebox svg { width: 18px; height: 18px; color: var(--blue); }
+
+/* The menu (☰) */
+.ep-nav-shade { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 60; }
+.ep-nav { position: fixed; top: 0; bottom: 0; left: 0; width: 280px; max-width: 85vw; background: #fff; z-index: 61; box-shadow: 2px 0 14px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+.ep-nav[hidden], .ep-nav-shade[hidden] { display: none; }
+.ep-nav-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 12px 16px; border-bottom: 1px solid var(--line); }
+.ep-nav-head img { width: 170px; height: auto; display: block; }
+.ep-nav-head button { border: 0; background: none; font-size: 28px; line-height: 1; cursor: pointer; color: #333; }
+.ep-nav ul { list-style: none; margin: 0; padding: 0; }
+.ep-nav li a { display: block; padding: 13px 18px; border-bottom: 1px solid #eee; color: #222; text-decoration: none; font: 500 14px var(--ui); letter-spacing: .02em; }
+.ep-nav li a:hover { background: #f2f6fd; color: var(--blue); }
+
+/* Most Popular Article */
+.ep-popular h2 { font: 700 24px "Times New Roman", Times, serif; margin: 0 0 14px; }
+.ep-popular a { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; color: #222; text-decoration: none; font: 17px/1.35 "Times New Roman", Times, serif; }
+.ep-popular a:hover { color: var(--blue); }
+.ep-popular img { width: 110px; height: 70px; object-fit: cover; flex: none; }
+.ep-popular small { display: block; font: 11px var(--ui); color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+
+/* Foot of the page */
+/* Back to the top: the Star's light blue button at the foot of the window,
+   once the page has scrolled. */
+.ep-totop { position: fixed; right: 15px; bottom: 15px; z-index: 40; width: 41px; height: 38px; border: 1px solid #0dcaf0; border-radius: 6px; background: #0dcaf0; color: #fff; opacity: .5; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.ep-totop[hidden] { display: none; }
+.ep-totop:hover { opacity: 1; }
+.ep-totop svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.ep-foot { background: #2b2b2b; color: #bbb; text-align: center; font: 12px var(--ui); padding: 5px 10px; }
+
+/* The cookie notice */
+.ep-cookies { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ep-cookies[hidden] { display: none; }
+.ep-cookies-box { background: #fff; border-radius: 10px; width: min(800px, 100%); padding: 22px 34px 18px; text-align: center; font-family: var(--ui); }
+.ep-cookies-head { color: #1f4e8c; font-size: 22px; font-weight: 600; margin: 0 0 18px; }
+.ep-cookies-box p { margin: 0 0 14px; color: #111; font-weight: 600; text-align: left; padding: 0 60px; }
+.ep-cookies-box .ep-cookies-head, .ep-cookies-box .ep-cookies-btns { text-align: center; padding: 0; }
+.ep-cookies-box .ep-cookies-head { color: #1f4e8c; font-size: 22px; }
+.ep-cookies-btns button { border: 0; background: none; color: #1f4e8c; font: 600 17px var(--ui); cursor: pointer; margin-right: 18px; }
+.ep-cookies-btns a { color: #1f4e8c; font-size: 12px; font-weight: 400; }
+
+/* FAQs */
+.ep-page-faq { overflow: auto; }
+.ep-faq { flex: 1 0 auto; max-width: 860px; width: 100%; margin: 0 auto; padding: 24px 20px 40px; }
+.ep-faq h1 { font: 700 28px "Times New Roman", Times, serif; margin: 0 0 18px; }
+.ep-faq details { border-bottom: 1px solid #e3e3e3; padding: 12px 0; }
+.ep-faq summary { cursor: pointer; font: 600 16px var(--ui); color: #1f4e8c; }
+.ep-faq p { font: 15px/1.6 var(--ui); color: #333; margin: 10px 0 2px; }
+
+/* Phones: the page full width, the pages in a strip, no story column */
+@media (max-width: 860px) {
+  .ep-logo img { width: 220px; }
+  .ep-motto { margin-left: 26px; font-size: 12px; }
+  .ep-toolbar { overflow-x: auto; }
+  .ep-search input { width: 90px; }
+  [data-view], [data-allpages] { display: none !important; }
+  .ep-body { flex-direction: column-reverse; }
+  .ep-side { width: 100%; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .ep-group, .ep-group:not(.open) .ep-thumbs { display: flex; }
+  .ep-group { flex: none; border: 0; }
+  .ep-side-head { display: none; }
+  .ep-cookies-box p { padding: 0; }
+  .ep-thumbs { flex-direction: row; overflow-x: auto; padding: 8px; gap: 10px; }
+  .ep-stage { padding: 8px 30px; }
+  .ep-clipview .ep-clip { display: none; }
+  .ep-clipview .ep-stage { flex: 1; border-right: 0; }
+}
+
+/* Printing: the whole edition (PDF) or the current page */
+@media print {
+  @page { size: A3 portrait; margin: 0; }
+  body.ep { display: block; }
+  .ep-mast, .ep-toolbar, .ep-ticker, .ep-side, .ep-clip, .ep-arrow, .ep-share-dot, .ep-pop, .ep-sharebox, .ep-toast, .ep-foot, .ep-nav, .ep-nav-shade, .ep-cookies { display: none !important; }
+  .ep-stage { display: block; padding: 0; overflow: visible; border: 0; }
+  .ep-pages { display: block; }
+  .ep-scale { display: block !important; width: auto !important; height: auto !important; }
+  .np-page { transform: none !important; zoom: 1.02; box-shadow: none; }
+  .ep-scale { page-break-after: always; }
+  body.print-one .ep-scale:not(.print-me) { display: none !important; }
+}

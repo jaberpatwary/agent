@@ -43,15 +43,6 @@ type Article struct {
 	RewrittenAt *time.Time // when the AI wrote it, for the day's cap
 	PublishedAt time.Time  `gorm:"index"`
 	CreatedAt   time.Time
-
-	// A Daily Star story's own credits, as its site has them (DSStory.article;
-	// never stored here): the byline, the kicker, the photo's caption, and the
-	// date of a story older than the edition's day.
-	Byline       string `gorm:"-" json:"-"`
-	Kicker       string `gorm:"-" json:"-"`
-	PhotoCaption string `gorm:"-" json:"-"`
-	Dated        string `gorm:"-" json:"-"`
-	FromDS       bool   `gorm:"-" json:"-"` // one of the Daily Star edition's stories
 }
 
 func (Article) TableName() string { return "en_articles" }

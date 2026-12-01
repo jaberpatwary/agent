@@ -3,7 +3,8 @@
 The English site (`/en`): The Daily Star's English site as a layout, filled
 with stories from Bangladesh's English-language outlets, read from their
 feeds every 20 minutes and rewritten in our words by the AI while the day's
-rewrites last.
+rewrites last. The e-paper (`epaper/`) is made from these stories, around
+the feed reader's rounds (`Ingest.Before`, `After`, `FullText`).
 
 ## Folders
 

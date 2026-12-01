@@ -69,6 +69,10 @@ type Ingest struct {
 	images   *imagestore.Store // nil: photos are shown from their outlets
 	ai       *ai.Gateway
 	rewrites int // a day's cap on AI rewrites
+
+	// Before and After are done around each round of reading (the e-paper
+	// makes its edition from the stories there; nil: nothing).
+	Before, After func(ctx context.Context)
 }
 
 // NewIngest is the feed reader: rewrites is the day's cap on AI rewrites;
@@ -297,8 +301,25 @@ func (w *Ingest) rewrite(ctx context.Context, title, text string) (head, intro, 
 	return strings.TrimSpace(domain.Unslash(out.Headline)), strings.TrimSpace(domain.Unslash(out.Intro)), b.String(), nil
 }
 
+// FullText reads a story again at its source and rewrites it in our words:
+// an e-paper story that came in as a brief, when the day's rewrites had run
+// out. It reports false when the source page could not be read, and the
+// AI's error when the rewrite failed.
+func (w *Ingest) FullText(ctx context.Context, a domain.Article) (bool, error) {
+	_, _, body := w.rss.Enrich(ctx, a.SourceURL)
+	text := plain(body)
+	if len(text) < 400 {
+		return false, nil // the outlet's page could not be read
+	}
+	head, intro, paras, err := w.rewrite(ctx, a.Title, text)
+	if err != nil {
+		return true, err
+	}
+	return true, w.repo.SetRewrite(a.ID, head, paras, intro)
+}
+
 // Start reads the feeds every 20 minutes (the first time 45 seconds from
-// now), until ctx ends.
+// now), with Before and After done around each round, until ctx ends.
 func (w *Ingest) Start(ctx context.Context) {
 	go func() {
 		tick := time.NewTicker(20 * time.Minute)
@@ -310,9 +331,15 @@ func (w *Ingest) Start(ctx context.Context) {
 		}
 		w.reclassify()
 		for {
+			if w.Before != nil {
+				w.Before(ctx)
+			}
 			runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 			w.run(runCtx)
 			cancel()
+			if w.After != nil {
+				w.After(ctx)
+			}
 			select {
 			case <-ctx.Done():
 				return
