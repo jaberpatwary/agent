@@ -4,7 +4,7 @@ import "fmt"
 
 // bangaEditorSystemPrompt is the shared system role used for the plain
 // Summarize() call (kept for backward compatibility / fallback use). The
-// richer agentic rewrite flow in internal/agent uses its own, configurable
+// richer agentic rewrite flow in bangla/backend/agent uses its own, configurable
 // system prompt instead (see BuildRewriteDraftPrompt / BuildRewriteReviewPrompt).
 const bangaEditorSystemPrompt = "You are a professional Bangla news editor who writes concise, accurate summaries in Bangla."
 

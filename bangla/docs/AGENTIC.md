@@ -1,8 +1,8 @@
 # Agentic news desk
 
 The portal's newsroom is a desk of AI agents that a run takes through fixed
-stages. Code lives in `internal/agentic` (the stages are `stages.go`); the
-provider layer with tool calling is `internal/ai/chat.go`.
+stages. Code lives in `bangla/backend/agentic` (the stages are `stages.go`); the
+provider layer with tool calling is `shared/ai/chat.go`.
 
 ## Flow of one run
 

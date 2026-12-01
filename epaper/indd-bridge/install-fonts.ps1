@@ -1,7 +1,7 @@
 # Installs, for this Windows user, the fonts the e-paper's pages are set in,
 # so a page downloaded as .indd opens in InDesign in its own type:
 #   Denton Condensed Test - the headlines: the site's own web fonts
-#     (web/en/static/fonts/*.woff), turned into TrueType;
+#     (epaper/frontend/static/fonts/*.woff), turned into TrueType;
 #   Tinos - the text, and Fira Sans Extra Condensed - the front page's
 #     teasers: both from Google Fonts.
 # Run it once on each computer that makes or opens the pages, then restart
@@ -12,7 +12,7 @@
 # the fonts and how to install them (Extract All, select, right-click >
 # Install).
 param(
-  [string]$Woff = (Join-Path $PSScriptRoot '..\..\web\en\static\fonts'),
+  [string]$Woff = (Join-Path $PSScriptRoot '..\frontend\static\fonts'),
   [string]$OutDir = '',
   [string]$Zip = ''
 )
@@ -94,7 +94,7 @@ foreach ($w in Get-ChildItem (Join-Path $Woff 'DentonCondensed-*.woff')) {
   [IO.File]::WriteAllBytes($ttf, (Convert-Woff ([IO.File]::ReadAllBytes($w.FullName))))
   $files += $ttf
 }
-if (-not $files) { "No Denton web fonts in $Woff (run this from the portal's cmd\indd-bridge folder)." }
+if (-not $files) { "No Denton web fonts in $Woff (run this from the portal's epaper\indd-bridge folder)." }
 $google = 'https://raw.githubusercontent.com/google/fonts/main/ofl/'
 foreach ($g in 'tinos/Tinos-Regular.ttf', 'tinos/Tinos-Bold.ttf', 'tinos/Tinos-Italic.ttf', 'tinos/Tinos-BoldItalic.ttf',
   'firasansextracondensed/FiraSansExtraCondensed-Regular.ttf', 'firasansextracondensed/FiraSansExtraCondensed-Medium.ttf',

@@ -15,8 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 	xhtml "golang.org/x/net/html"
 
-	"bangla-news-aggregator/shared/imagestore"
 	"bangla-news-aggregator/bangla/backend/usecase"
+	"bangla-news-aggregator/shared/imagestore"
 )
 
 var htmlTagRegex = regexp.MustCompile(`<[^>]*>`)

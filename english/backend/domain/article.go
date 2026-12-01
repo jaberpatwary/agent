@@ -1,10 +1,11 @@
 package domain
 
 import (
-	"github.com/google/uuid"
-	"gorm.io/gorm"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // placeholderImage reports an outlet's stand-in picture (its logo, shown

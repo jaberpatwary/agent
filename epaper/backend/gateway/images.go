@@ -1,16 +1,16 @@
 package gateway
 
 import (
-	"bangla-news-aggregator/epaper/backend/domain"
 	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"image"
 	imgdraw "image/draw"
+	_ "image/gif" // the site's photos: JPEG, PNG and now and then GIF
 	"image/jpeg"
+	_ "image/png"
 	"io"
 	"log"
 	"net/http"
@@ -19,6 +19,10 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"bangla-news-aggregator/epaper/backend/domain"
 )
 
 // epImgWidths are the widths a photo is made in.

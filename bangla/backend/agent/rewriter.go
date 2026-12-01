@@ -93,7 +93,7 @@ func cleanTags(tags []string) []string {
 }
 
 // Rewrite runs the full agentic pipeline for one article. houseStyle comes
-// from the admin-editable setting (see internal/usecase SettingsUsecase);
+// from the admin-editable setting (see bangla/backend/usecase SettingsUsecase);
 // title/content are the raw scraped values.
 func (r *Rewriter) Rewrite(ctx context.Context, houseStyle, title, content string) Result {
 	var attempts []ai.Result
@@ -145,7 +145,7 @@ func (r *Rewriter) Rewrite(ctx context.Context, houseStyle, title, content strin
 
 // RewriteMulti is the multi-source counterpart of Rewrite: instead of
 // rewriting one article, it synthesizes several publishers' independent
-// coverage of the same real-world event (as clustered by internal/cron) into
+// coverage of the same real-world event (as clustered by bangla/backend/cron) into
 // a single, more complete article — the feature that differentiates this
 // pipeline from a plain per-feed summarizer. The same draft -> self-review
 // flow applies, just with every source visible at both steps.

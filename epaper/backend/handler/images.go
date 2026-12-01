@@ -1,9 +1,10 @@
 package handler
 
 import (
-	"bangla-news-aggregator/epaper/backend/domain"
 	"regexp"
 	"strings"
+
+	"bangla-news-aggregator/epaper/backend/domain"
 )
 
 var (

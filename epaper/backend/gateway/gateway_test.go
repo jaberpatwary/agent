@@ -1,54 +1,16 @@
-package english
+package gateway
 
 import (
+	"image"
+	"image/color"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
-)
 
-// Each story goes to the desk whose pages print it, as The Daily Star's
-// printed paper does (cases from the site's stories of 26–28 Nov 2026).
-func TestDeskOf(t *testing.T) {
-	cases := []struct {
-		path, byline, title, lede string
-		desk                      string
-	}{
-		{"opinion/editorial", "", "Act now to curb antibiotic resistance", "", deskEditorial},
-		{"opinion/views", "Altaf Parvez", "Bangladesh’s problems are rooted in systemic inequalities", "", deskOpinion},
-		{"sports/cricket", "AFP, Sydney", "Lyon dropped from Australia Test squad", "", deskSports},
-		{"business/organisation-news", "Star Business Desk", "KFC Bangladesh opens 50th restaurant in Dhaka", "", deskBusiness},
-		{"culture/books-literature", "Nazia Manzoor", "The unspoken and misheard", "", deskBooks},
-		{"culture/books", "Subhoranjan Dasgupta", "Mahasweta Devi on literature", "", deskBooks},
-		{"culture/entertainment", "Arts & Entertainment Desk", "Australian WWE star Bronson Reed dies at 38", "", deskArts},
-		{"life-living/travel", "Zawad Arif Arian", "Planning an international holiday?", "", deskLifestyle},
-		{"rising-stars/news", "Shoumik Zubyer", "Metacognition and systems thinking", "", deskYouth},
-		{"campus/news", "", "NSU School of Business and Economics earns accreditation", "", deskYouth},
-		{"youth/careers", "Mokammel Shuvo", "The sea shaped Nasima’s childhood", "", deskYouth},
-		{"weekend-read/news", "Pinaki Roy", "Against the tide, for the children of Tindu", "", deskWeekend},
-		{"slow-reads/big-picture", "Karar Zunaid Ahsan", "The dangers of a fragmented health system", "", deskSlowReads},
-		{"ds/my-dhaka", "Jawwad Sami Neogi", "The making of an archive", "", deskDS},
-		{"ds/law-our-rights", "", "Rights of the accused", "", deskLaw},
-		{"health/news", "", "Beyond TB: the hidden danger of a lingering cough", "", deskHealth},
-		{"news/technology", "Tech & Startup Desk", "WhatsApp users can now schedule messages", "", deskTech},
-		{"star-multimedia/news", "", "How much further could gold prices drop?", "", deskVideo},
-		{"chattogram/news", "Staff Correspondent, Ctg", "20 brokers fined Tk 2.59 lakh at CMCH", "", deskDistrict},
-		{"news/world", "Reuters", "Canada's top court upholds Quebec law", "", deskWorld},
-		{"news/news", "AFP, Paris", "Marquez to end storied career", "", deskWorld},
-		{"news/crime-justice", "Our Correspondent, Lalmonirhat", "Two held over auto-rickshaw driver’s death", "", deskDistrict},
-		{"news/politics", "Staff Correspondent, Ctg", "‘We won’t accept any foreign hegemony’", "", deskDistrict},
-		{"news/news", "BSS, Rajshahi", "Mango growers count losses", "", deskDistrict},
-		{"news/news", "BSS, Dhaka", "PM joins National University principals' conference", "", deskNational},
-		{"news/crime-justice", "Staff Correspondent", "Hotel manager hacked to death in Wari", "", deskCity},
-		{"news/bangladesh", "Shaheen Mollah", "Last week’s rain nearly doubles veggie prices", "Prices of most vegetables have nearly doubled in the capital’s kitchen markets", deskCity},
-		{"news/politics", "Staff Correspondent", "Month of victory: BNP, Jamaat, NCP line up rallies to resist sabotage", "", deskNational},
-		{"news/news", "FM Mizanur Rahaman", "Chattogram traffic police put on night duty amid sabotage fears", "", deskDistrict},
-		{"news/bangladesh", "Mahmudul Hasan", "Meta plans own setup in Bangladesh", "", deskNational},
-	}
-	for _, c := range cases {
-		if got, _ := deskOf(c.path, c.byline, c.title, c.lede); got != c.desk {
-			t.Errorf("%s / %q / %q: desk %q, want %q", c.path, c.byline, c.title, got, c.desk)
-		}
-	}
-}
+	"bangla-news-aggregator/epaper/backend/domain"
+)
 
 // A story page of the site, as it is built (Nov 2026): the reader takes the
 // story whole and nothing of the page around it.
@@ -85,25 +47,25 @@ func TestHomeOrder(t *testing.T) {
 <a href="/news/bangladesh">Bangladesh</a><a href="https://www.thedailystar.net/sports/cricket/news/can-mustafizur-turn-the-tide-4334621">Third</a>
 <div class="block block-rsi-popular block-most-popular"><a href="/opinion/views/news/getting-our-industrial-policy-right-4333296">Pick</a></div>
 </body></html>`
-	order, picks, err := homeOrder(page)
+	order, picks, err := HomeOrder(page)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{dsSite + "/news/politics/news/month-victory-4334856", dsSite + "/news/bangladesh/news/childrens-homes-short-care-4334846",
-		dsSite + "/sports/cricket/news/can-mustafizur-turn-the-tide-4334621", dsSite + "/opinion/views/news/getting-our-industrial-policy-right-4333296"}
+	want := []string{domain.DSSite + "/news/politics/news/month-victory-4334856", domain.DSSite + "/news/bangladesh/news/childrens-homes-short-care-4334846",
+		domain.DSSite + "/sports/cricket/news/can-mustafizur-turn-the-tide-4334621", domain.DSSite + "/opinion/views/news/getting-our-industrial-policy-right-4333296"}
 	if strings.Join(order, " ") != strings.Join(want, " ") {
 		t.Errorf("order %v", order)
 	}
 	if len(picks) != 1 || !picks[want[3]] {
 		t.Errorf("picks %v", picks)
 	}
-	if homeWeight(1) != 1 || homeWeight(5) != 0.5 {
-		t.Errorf("weights %v %v", homeWeight(1), homeWeight(5))
+	if domain.HomeWeight(1) != 1 || domain.HomeWeight(5) != 0.5 {
+		t.Errorf("weights %v %v", domain.HomeWeight(1), domain.HomeWeight(5))
 	}
 }
 
 func TestParseDSPage(t *testing.T) {
-	s, err := parseDSPage(dsPageHTML, "https://www.thedailystar.net/news/politics/news/bnp-jamaat-ncp-line-rallies-4334000")
+	s, err := ParseDSPage(dsPageHTML, "https://www.thedailystar.net/news/politics/news/bnp-jamaat-ncp-line-rallies-4334000")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +93,79 @@ func TestParseDSPage(t *testing.T) {
 	if s.Chars != want {
 		t.Errorf("chars %d, want %d", s.Chars, want)
 	}
-	if s.Desk != deskNational {
+	if s.Desk != domain.DeskNational {
 		t.Errorf("desk %q", s.Desk)
+	}
+}
+
+// A photo made smaller keeps its shape and its colours.
+func TestShrink(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 400, 300))
+	for y := 0; y < 300; y++ {
+		for x := 0; x < 400; x++ {
+			c := color.RGBA{200, 40, 40, 255}
+			if x >= 200 {
+				c = color.RGBA{40, 40, 200, 255}
+			}
+			src.Set(x, y, c)
+		}
+	}
+	got := shrink(src, 100)
+	if b := got.Bounds(); b.Dx() != 100 || b.Dy() != 75 {
+		t.Fatalf("size %v", b)
+	}
+	if r, _, bl, _ := got.At(10, 10).RGBA(); r>>8 != 200 || bl>>8 != 40 {
+		t.Errorf("left %v", got.At(10, 10))
+	}
+	if r, _, bl, _ := got.At(90, 60).RGBA(); r>>8 != 40 || bl>>8 != 200 {
+		t.Errorf("right %v", got.At(90, 60))
+	}
+}
+
+// Google: the reader is sent there with this site's address to come back
+// to; the answer's code gives the account's id and email.
+func TestOAuth(t *testing.T) {
+	var gotForm url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			r.ParseForm()
+			gotForm = r.Form
+			w.Write([]byte(`{"access_token":"tok-1","token_type":"Bearer"}`))
+		case "/userinfo":
+			if r.Header.Get("Authorization") != "Bearer tok-1" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Write([]byte(`{"sub":"g-42","email":"Reader@Example.com","email_verified":true,"name":"A Reader"}`))
+		case "/me":
+			if r.URL.Query().Get("access_token") != "tok-1" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Write([]byte(`{"id":"fb-7","name":"F Reader"}`))
+		}
+	}))
+	defer srv.Close()
+	g := OAuthApp{Name: "google", ID: "cid", Secret: "sec", AuthURL: srv.URL + "/auth", TokenURL: srv.URL + "/token",
+		UserURL: srv.URL + "/userinfo", Scope: "openid email profile"}
+	start, _ := url.Parse(g.StartURL("http://localhost:8081/epaper/auth/google/callback", "st"))
+	q := start.Query()
+	if q.Get("client_id") != "cid" || q.Get("state") != "st" || q.Get("response_type") != "code" ||
+		q.Get("redirect_uri") != "http://localhost:8081/epaper/auth/google/callback" {
+		t.Errorf("start %s", start)
+	}
+	id, email, name, err := g.Who("code-1", "http://localhost:8081/epaper/auth/google/callback")
+	if err != nil || id != "g-42" || email != "reader@example.com" || name != "A Reader" {
+		t.Errorf("google: %q %q %q %v", id, email, name, err)
+	}
+	if gotForm.Get("code") != "code-1" || gotForm.Get("client_secret") != "sec" {
+		t.Errorf("token form %v", gotForm)
+	}
+	// Facebook: the token by GET, the account by its token; no email given.
+	f := OAuthApp{Name: "facebook", ID: "app", Secret: "sec", TokenURL: srv.URL + "/token", UserURL: srv.URL + "/me?fields=id,name,email"}
+	id, email, _, err = f.Who("code-2", "http://localhost:8081/epaper/auth/facebook/callback")
+	if err != nil || id != "fb-7" || email != "" {
+		t.Errorf("facebook: %q %q %v", id, email, err)
 	}
 }

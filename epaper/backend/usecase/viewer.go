@@ -67,7 +67,7 @@ func (v *Viewer) Dates(n int) []string { return v.editions.Dates(n) }
 // or a date ("Sheikh Hasina", "16 December") into a plain no-break space:
 // the e-paper's faces set the narrow one so thin it reads as no space at all
 // ("SheikhHasina").
-var narrowNBSP = strings.NewReplacer(" ", " ")
+var narrowNBSP = strings.NewReplacer(" ", " ")
 
 // Stories is the e-paper's stories by id, as the pages draw them.
 func (v *Viewer) Stories(ids []string, date string) map[string]endomain.Article {

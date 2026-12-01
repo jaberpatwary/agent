@@ -5,7 +5,7 @@ rem to start it at sign-in.
 cd /d "%~dp0"
 if not exist indd-bridge.exe (
   echo indd-bridge.exe is not in this folder. Ask IT, or build it:
-  echo   go build -o indd-bridge.exe ./cmd/indd-bridge
+  echo   go build -o indd-bridge.exe ./epaper/indd-bridge
   pause
   exit /b 1
 )

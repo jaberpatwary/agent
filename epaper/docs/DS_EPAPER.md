@@ -70,10 +70,10 @@ also in the e-paper's menu).
 
 ## Checking an edition
 
-Each layout rule change bumps `dsEditionLayout` (internal/english/dsedition.go),
+Each layout rule change bumps `DSEditionLayout` (epaper/backend/domain/dsedition.go),
 so the day's edition is laid out again by itself on the next start.
 
-`go test ./internal/english -run 'DS|DeskOf|HomeOrder'` checks the rules: every
+`go test ./epaper/... -run 'DS|DeskOf|HomeOrder'` checks the rules: every
 story of the day once, every desk with a page, continuation pages present.
 
 The e-paper itself can be checked in a browser: `window.EPerrors` stays
@@ -98,7 +98,7 @@ An account can also be made by hand (staff, a reader who paid otherwise),
 with a username or an email and days of access:
 
 ```
-go run ./cmd/_epaperuser -login jaber -password <password> -days 3650
+go run ./epaper/backend/cmd/epaperuser -login jaber -password <password> -days 3650
 ```
 
 Passwords are kept as bcrypt hashes; "Remember Me" keeps a reader signed in
@@ -123,15 +123,18 @@ the title, photo and page as they were saved.
 
 ## Code
 
-| File | What |
+The e-paper is built in layers (clean architecture): each layer only uses the
+ones below it.
+
+| Folder | What |
 |---|---|
-| `internal/english/dsstory.go` | the story, its desk |
-| `internal/english/dsfetch.go` | reading the site |
-| `internal/english/dsrank.go` | the home page's order |
-| `internal/english/dsedition.go` | laying out the edition |
-| `internal/english/dseditor.go` | the AI night editor |
-| `internal/english/site.go` | drawing the pages (`dsContinue`, `dsPhotos`) |
-| `internal/english/readers.go` | the sign-in panel, accounts, plans |
-| `internal/english/readerpages.go` | the reader's own pages: profile, password, favourites |
-| `web/en/templates/en_epaper_account.html`, `web/en/static/account.css` | the panel's pages |
-| `web/en/static/epaper.js` | setting the text, the continuation pages |
+| `epaper/backend/domain` | the rules, with no database or web: editions and pages, The Daily Star's stories and their desks (`dsstory.go`), laying out the Daily Star edition (`dsedition.go`) and the English one (`english_edition.go`), the Star's page plans (`print.go`, `printplan.go`), drawing the pages (`draw.go`: `dsContinue`, `dsPhotos`), readers and plans (`reader.go`) |
+| `epaper/backend/repository` | the database: editions, plans, reads (`edition_repo.go`), the Star's stories and the AI editor's notes (`dsstory_repo.go`), readers, sessions, subscriptions, favourites (`reader_repo.go`) |
+| `epaper/backend/gateway` | the world outside: the Star's website (`dsweb.go`), epbeta's page plans (`epbeta.go`), photos made smaller (`images.go`), email (`mail.go`), Google and Facebook (`oauth.go`) |
+| `epaper/backend/usecase` | what the e-paper does: reading the site (`dsfetch.go`), the midnight edition (`dsedition.go`), the AI night editor (`editor.go`), the English edition (`editions.go`), the copy of the hosted site (`mirror.go`), what the pages show (`viewer.go`), the readers (`accounts.go`) |
+| `epaper/backend/handler` | the web side: routes, pages, cookies and forms (`site.go`, `accounts.go`, `readerpages.go`) |
+| `epaper/frontend/templates` | the pages: the e-paper (`en_epaper.html`), the readers' panel (`en_epaper_account.html`), FAQs, 404 |
+| `epaper/frontend/static` | `epaper.js` (setting the text, the continuation pages), `epaper.css`, `account.css`, fonts, logos |
+| `epaper/indd-bridge` | the InDesign bridge: pages as `.indd` |
+| `epaper/backend/cmd/epaperuser` | a reader account made by hand |
+

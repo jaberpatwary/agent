@@ -1,11 +1,12 @@
 package usecase
 
 import (
+	"strings"
+
 	"github.com/google/uuid"
 
 	"bangla-news-aggregator/english/backend/domain"
 	"bangla-news-aggregator/english/backend/repository"
-	"strings"
 )
 
 // BlockSpec is one block of a page (blocks_gen.go, made from The Daily

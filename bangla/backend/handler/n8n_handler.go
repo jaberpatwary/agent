@@ -13,13 +13,13 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"bangla-news-aggregator/bangla/backend/agentic"
-	"bangla-news-aggregator/shared/ai"
 	"bangla-news-aggregator/bangla/backend/cron"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/ai"
 )
 
 // N8NHandler exposes the machine-to-machine API an n8n workflow uses to
-// take over the AI rewrite step (see internal/cron/external.go).
+// take over the AI rewrite step (see bangla/backend/cron/external.go).
 type N8NHandler struct {
 	worker *cron.Worker
 	apiKey string

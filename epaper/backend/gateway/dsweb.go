@@ -1,14 +1,10 @@
 package gateway
 
 import (
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
 	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/PuerkitoBio/goquery"
-	xhtml "golang.org/x/net/html"
 	"html"
 	"io"
 	"net/http"
@@ -17,6 +13,12 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/PuerkitoBio/goquery"
+	xhtml "golang.org/x/net/html"
+
+	endomain "bangla-news-aggregator/english/backend/domain"
+	"bangla-news-aggregator/epaper/backend/domain"
 )
 
 // parseDSPage reads a story page of the site: its kicker and headline, the

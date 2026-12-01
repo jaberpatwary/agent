@@ -1,7 +1,6 @@
 package domain
 
 import (
-	endomain "bangla-news-aggregator/english/backend/domain"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -9,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 //go:embed printlayouts.json
@@ -59,7 +60,7 @@ func embeddedPrintDays() []PrintDay {
 }
 
 // printDayFor is the Star's paper an edition of day t is set like: the paper
-// of that very date when its plans are known (livemap.go), else the latest
+// of that very date when its plans are known (printplan.go), else the latest
 // paper of the same weekday before it.
 func printDayFor(t time.Time) PrintDay {
 	date := t.Format("2006-01-02")

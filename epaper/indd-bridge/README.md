@@ -27,7 +27,7 @@ and drawn rules.
 2. Build the bridge once (or copy `indd-bridge.exe` from IT):
 
    ```
-   go build -o indd-bridge.exe ./cmd/indd-bridge
+   go build -o indd-bridge.exe ./epaper/indd-bridge
    ```
 
 3. Start it and keep it running while using the e-paper (double-click
@@ -86,7 +86,7 @@ computer that makes or opens the pages, then restart InDesign:
   *Install* (no administrator needed). The pack says so inside, in English
   and Bangla.
 - **Or** run `powershell -ExecutionPolicy Bypass -File install-fonts.ps1`,
-  which turns the site's Denton web fonts in `web/en/static/fonts` into
+  which turns the site's Denton web fonts in `epaper/frontend/static/fonts` into
   TrueType, fetches Tinos and Fira from Google Fonts and installs them for
   this Windows user. `install-fonts.ps1 -Zip <file.zip>` makes the font pack.
 

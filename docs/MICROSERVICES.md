@@ -99,20 +99,20 @@ sequenceDiagram
 | Service | Kind | Job | Today's code | Data |
 |---|---|---|---|---|
 | api-gateway | infra | route requests, SSL, rate limits, page cache | none (Render does it) | Redis |
-| bangla-web | web | Daily Star Bangla pages | `internal/handler` (public), `web/templates/public` | reads article-service |
-| english-web | web | English portal | `internal/english/site.go`, `web/en` | reads article-service |
+| bangla-web | web | Daily Star Bangla pages | `bangla/backend/handler` (public), `bangla/frontend/templates/public` | reads article-service |
+| english-web | web | English portal | `english/backend`, `english/frontend` | reads article-service |
 | epaper-web | web | e-paper viewer | `en_epaper.html`, `epaper.js` | editions |
-| admin-web | web | editors' dashboard, approvals, journey | `internal/handler` (admin) | article-service, auth |
-| auth-service | core | admin login, JWT, later SSO | `internal/usecase` (auth) | admin_users |
-| article-service | core | stories, status, sections, versions, most-read | `internal/repository`, `internal/usecase` | Postgres: articles, en_articles |
+| admin-web | web | editors' dashboard, approvals, journey | `bangla/backend/handler` (admin) | article-service, auth |
+| auth-service | core | admin login, JWT, later SSO | `bangla/backend/usecase` (auth) | admin_users |
+| article-service | core | stories, status, sections, versions, most-read | `bangla/backend/repository`, `bangla/backend/usecase` | Postgres: articles, en_articles |
 | search-service | core | Bangla and English search | today a database LIKE | Meilisearch or OpenSearch |
-| media-service | core | download photos, cut sponsor strips, CDN | `internal/imagestore` | object storage (R2/S3) |
-| feed-ingestor | worker | read the feeds, drop duplicates, fetch full text | `internal/rss`, `internal/cron/external.go` | seen_urls |
-| agent-desk | worker | Bangla AI desk: plan → verify → write → review → decide | `internal/agentic` | Postgres: agent_runs, agent_steps |
-| english-desk | worker | classify and rewrite English stories | `internal/english/ingest.go` | writes to article-service |
-| ai-gateway | worker | choose Gemini/Groq/Cohere, quota and cooldowns | `internal/ai/gateway.go` | Redis (quota), ai_usage |
-| popular-service | worker | outlets' most-read lists | `internal/cron/popular.go` | popular_stories |
-| epaper-builder | job | lay out the edition after midnight, make the PDF | `internal/english/epaper.go` | editions, object storage |
+| media-service | core | download photos, cut sponsor strips, CDN | `shared/imagestore` | object storage (R2/S3) |
+| feed-ingestor | worker | read the feeds, drop duplicates, fetch full text | `shared/rss`, `bangla/backend/cron/external.go` | seen_urls |
+| agent-desk | worker | Bangla AI desk: plan → verify → write → review → decide | `bangla/backend/agentic` | Postgres: agent_runs, agent_steps |
+| english-desk | worker | classify and rewrite English stories | `english/backend/usecase/ingest.go` | writes to article-service |
+| ai-gateway | worker | choose Gemini/Groq/Cohere, quota and cooldowns | `shared/ai/gateway.go` | Redis (quota), ai_usage |
+| popular-service | worker | outlets' most-read lists | `bangla/backend/cron/popular.go` | popular_stories |
+| epaper-builder | job | lay out the edition after midnight, make the PDF | `epaper/backend` (domain, usecase) | editions, object storage |
 | scheduler | infra | when each job runs | n8n (as today) | n8n's own database |
 
 ## 4. Order of the split

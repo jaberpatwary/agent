@@ -5,7 +5,7 @@
 // photos and rules) and gets the .indd back. InDesign itself builds and
 // saves the document, driven by page.jsx through its scripting interface.
 //
-//	go build -o indd-bridge.exe ./cmd/indd-bridge
+//	go build -o indd-bridge.exe ./epaper/indd-bridge
 //	indd-bridge.exe            (keep it running while you use the e-paper)
 package main
 

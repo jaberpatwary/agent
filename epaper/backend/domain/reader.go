@@ -2,12 +2,13 @@ package domain
 
 import (
 	"fmt"
-	"github.com/google/uuid"
 	"net/mail"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 )
 
 // Favourite is a story a reader saved, with what their list shows of it: so

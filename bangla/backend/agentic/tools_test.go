@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"bangla-news-aggregator/shared/ai"
 	"bangla-news-aggregator/bangla/backend/cron"
 	"bangla-news-aggregator/bangla/backend/domain"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/ai"
 )
 
 type fakeNewsroom struct {

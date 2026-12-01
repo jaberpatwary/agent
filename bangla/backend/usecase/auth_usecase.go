@@ -7,8 +7,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 
-	"bangla-news-aggregator/shared/config"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/config"
 )
 
 var ErrInvalidCredentials = errors.New("invalid username or password")

@@ -36,7 +36,7 @@ type Config struct {
 	AIDailyTokenBudget int    // 0 = unlimited. Once today's ai_usage token total reaches this, the cron run stops making new AI calls until the next UTC day.
 	N8NAPIKey          string // shared secret for the /api/n8n routes; empty disables them
 
-	// AI gateway (POST /api/n8n/ai) — see internal/ai/gateway.go.
+	// AI gateway (POST /api/n8n/ai) — see shared/ai/gateway.go.
 	GeminiFallbackModel   string // second Gemini model tried when the first is busy
 	GatewayGroqWriteModel string // larger Groq model (fake check, writing fallback)
 	GatewayGroqCheckModel string // cheaper Groq model (source cross-check)

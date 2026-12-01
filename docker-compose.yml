@@ -18,7 +18,7 @@ services:
       SAMBANOVA_MODEL: "${SAMBANOVA_MODEL:-Meta-Llama-3.3-70B-Instruct}"
       COHERE_API_KEY: "${COHERE_API_KEY:-}"
       COHERE_MODEL: "${COHERE_MODEL:-command-a-03-2025}"
-      # AI gateway used by n8n (POST /api/n8n/ai): provider order is in internal/ai/gateway.go.
+      # AI gateway used by n8n (POST /api/n8n/ai): provider order is in shared/ai/gateway.go.
       GEMINI_FALLBACK_MODEL: "${GEMINI_FALLBACK_MODEL:-gemini-3.1-flash-lite}"
       # More models to try when the main ones are out of free quota (each model
       # has its own daily quota): Gemini ones go between GEMINI_MODEL and the
@@ -45,14 +45,14 @@ services:
       # lay out this copy's own e-paper instead).
       EN_MIRROR: "${EN_MIRROR-https://bangla-news-portal.onrender.com}"
       # The e-paper made from The Daily Star's own website: its stories are
-      # read whole from thedailystar.net every 20 minutes (internal/english/
-      # dsstory.go). This copy only; set DS_EPAPER=false in .env to stop it.
+      # read whole from thedailystar.net every 20 minutes (epaper/backend/usecase/
+      # dsfetch.go). This copy only; set DS_EPAPER=false in .env to stop it.
       DS_EPAPER: "${DS_EPAPER:-true}"
-      # Its AI night editor (internal/english/dseditor.go): puts stories on
+      # Its AI night editor (epaper/backend/usecase/editor.go): puts stories on
       # the right desk, chooses the front page's lead, notes problems; a few
       # calls a night through the AI keys above. DS_AI_EDITOR=false: off.
       DS_AI_EDITOR: "${DS_AI_EDITOR:-true}"
-      # The e-paper's sign-in panel (internal/english/readers.go): the e-paper
+      # The e-paper's sign-in panel (epaper/backend/usecase/accounts.go): the e-paper
       # only for readers signed in with a subscription (EPAPER_PAYWALL=false
       # in .env opens it to all). This copy has no payment gateway: a plan is
       # taken by a test payment, no money taken (EPAPER_PAYMENT=test).
@@ -125,7 +125,7 @@ services:
       N8N_CHECK_MODEL: "${N8N_CHECK_MODEL:-openai/gpt-oss-20b}"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ./n8n:/files:ro
+      - ./bangla/n8n:/files:ro
     depends_on:
       - app
     # on-failure: restarts after a crash, but not by itself after a PC or Docker

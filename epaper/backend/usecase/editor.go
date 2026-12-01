@@ -1,9 +1,6 @@
 package usecase
 
 import (
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/repository"
-	"bangla-news-aggregator/shared/ai"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +9,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"bangla-news-aggregator/epaper/backend/domain"
+	"bangla-news-aggregator/epaper/backend/repository"
+	"bangla-news-aggregator/shared/ai"
 )
 
 // aiRunner is the AI gateway (ai.Gateway), or a stand-in in tests.

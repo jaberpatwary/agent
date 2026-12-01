@@ -1,11 +1,13 @@
 package domain
 
 import (
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"github.com/google/uuid"
-	"gorm.io/gorm"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // Article is the story as the e-paper draws it: the site's text and photo,
@@ -51,7 +53,7 @@ type DSStory struct {
 	Path         string    `gorm:"size:120;index"` // the site's section: "news/bangladesh"
 	Desk         string    `gorm:"size:40;index"`  // one of the desks below
 	DeskSure     bool      // false: the desk was guessed from the story's words (the editor agent may move it)
-	DeskAI       string    `gorm:"size:40"` // the desk the AI night editor put it on (dseditor.go); it stands
+	DeskAI       string    `gorm:"size:40"` // the desk the AI night editor put it on (usecase/editor.go); it stands
 	Kicker       string    `gorm:"size:300"`
 	Title        string    `gorm:"size:600"`
 	Lede         string    `gorm:"type:text"` // the site's summary of the story (its description)
@@ -86,20 +88,20 @@ const (
 	DeskCity      = "city"      // Dhaka: the City page
 	DeskDistrict  = "district"  // the districts and Chattogram: page 4
 	DeskWorld     = "world"     // International
-	deskEditorial = "editorial" // the paper's editorials
-	deskOpinion   = "opinion"   // op-eds and columns
-	deskArts      = "arts"      // Arts & Entertainment (Showbiz)
+	DeskEditorial = "editorial" // the paper's editorials
+	DeskOpinion   = "opinion"   // op-eds and columns
+	DeskArts      = "arts"      // Arts & Entertainment (Showbiz)
 	DeskSports    = "sports"
 	DeskBusiness  = "business" // the Business supplement
-	deskHealth    = "health"
-	deskSlowReads = "slow-reads" // Geopolitical Insights, In Focus, Unheard Voices, Big Picture
-	deskLaw       = "law"        // Law & Our Rights
-	deskBooks     = "books"      // Books & Literature
-	deskDS        = "ds"         // DS features: My Dhaka, Roundtables, Business Plus
-	deskYouth     = "youth"      // Rising Stars, Campus, Next Step
-	deskLifestyle = "lifestyle"  // Life & Living
-	deskWeekend   = "weekend"    // Weekend Read
-	deskPhoto     = "photo"      // the day's photographs
+	DeskHealth    = "health"
+	DeskSlowReads = "slow-reads" // Geopolitical Insights, In Focus, Unheard Voices, Big Picture
+	DeskLaw       = "law"        // Law & Our Rights
+	DeskBooks     = "books"      // Books & Literature
+	DeskDS        = "ds"         // DS features: My Dhaka, Roundtables, Business Plus
+	DeskYouth     = "youth"      // Rising Stars, Campus, Next Step
+	DeskLifestyle = "lifestyle"  // Life & Living
+	DeskWeekend   = "weekend"    // Weekend Read
+	DeskPhoto     = "photo"      // the day's photographs
 	DeskTech      = "tech"       // Tech & Startup
 	DeskVideo     = "video"      // Star Multimedia: video, no text to print
 )
@@ -113,37 +115,37 @@ func DeskOf(path, byline, title, lede string) (desk string, sure bool) {
 	top, sub, _ := strings.Cut(p, "/")
 	switch {
 	case p == "opinion/editorial":
-		return deskEditorial, true
+		return DeskEditorial, true
 	case top == "opinion":
-		return deskOpinion, true
+		return DeskOpinion, true
 	case top == "sports":
 		return DeskSports, true
 	case top == "business":
 		return DeskBusiness, true
 	case top == "culture" && strings.HasPrefix(sub, "books"), top == "books", top == "literature":
-		return deskBooks, true
+		return DeskBooks, true
 	case top == "culture", top == "entertainment", top == "showbiz", top == "arts-entertainment":
-		return deskArts, true
+		return DeskArts, true
 	case top == "life-living", top == "lifestyle":
-		return deskLifestyle, true
+		return DeskLifestyle, true
 	case top == "youth", top == "rising-stars", top == "campus", top == "next-step", top == "shout":
-		return deskYouth, true
+		return DeskYouth, true
 	case top == "weekend-read", top == "star-weekend":
-		return deskWeekend, true
+		return DeskWeekend, true
 	case top == "slow-reads":
-		return deskSlowReads, true
+		return DeskSlowReads, true
 	case top == "law-our-rights", top == "law", p == "ds/law-our-rights":
-		return deskLaw, true
+		return DeskLaw, true
 	case top == "health":
-		return deskHealth, true
+		return DeskHealth, true
 	case top == "ds":
-		return deskDS, true
+		return DeskDS, true
 	case top == "tech-startup", top == "technology", p == "news/technology":
 		return DeskTech, true
 	case top == "star-multimedia":
 		return DeskVideo, true
 	case top == "photo", top == "photos", top == "in-pictures", strings.Contains(sub, "photo"):
-		return deskPhoto, true
+		return DeskPhoto, true
 	case top == "chattogram":
 		return DeskDistrict, true
 	case p == "news/world", top == "world", p == "news/asia", p == "news/south-asia":
@@ -198,14 +200,14 @@ func KeepEditor(s *DSStory, old DSStory) {
 // the desks whose stories come once or twice a week: when the sitemap's two
 // days hold too few of them, the page prints the latest from these.
 var DSDeskPages = map[string][]string{
-	deskHealth:    {"/health"},
-	deskLaw:       {"/law-our-rights"},
-	deskBooks:     {"/books-literature"},
-	deskWeekend:   {"/weekend-read"},
-	deskYouth:     {"/rising-stars", "/campus", "/youth", "/shout"},
-	deskLifestyle: {"/life-living"},
-	deskSlowReads: {"/slow-reads"},
-	deskDS:        {"/ds/my-dhaka", "/ds/roundtables", "/ds/business-plus"},
+	DeskHealth:    {"/health"},
+	DeskLaw:       {"/law-our-rights"},
+	DeskBooks:     {"/books-literature"},
+	DeskWeekend:   {"/weekend-read"},
+	DeskYouth:     {"/rising-stars", "/campus", "/youth", "/shout"},
+	DeskLifestyle: {"/life-living"},
+	DeskSlowReads: {"/slow-reads"},
+	DeskDS:        {"/ds/my-dhaka", "/ds/roundtables", "/ds/business-plus"},
 	DeskTech:      {"/news/technology", "/tech-startup"},
 }
 

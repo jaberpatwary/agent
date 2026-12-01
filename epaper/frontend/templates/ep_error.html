@@ -1,0 +1,25 @@
+{{/* A page of the e-paper that does not exist (404). */}}
+{{ define "ep_error.html" }}<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/epaper/static/favicon.ico">
+  <title>404 | Daily Star ePaper</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/epaper/static/epaper.css?v=55">
+</head>
+<body class="ep">
+  <header class="ep-mast">
+    <a href="/epaper" class="ep-logo" title="The Daily Star E-Paper"><img src="/epaper/static/logo.svg" alt="The Daily Star"></a>
+    <p class="ep-motto">Journalism Without Fear or Favour</p>
+  </header>
+  <main class="ep-empty">
+    <p>We're sorry, the page you asked for could not be found.</p>
+    <a href="/epaper">Read today's ePaper</a>
+  </main>
+  {{ template "ep_footer" }}
+</body>
+</html>
+{{ end }}

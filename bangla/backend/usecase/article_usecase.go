@@ -81,7 +81,7 @@ func (u *articleUsecase) UpdateStatus(id uuid.UUID, status string) error {
 
 // Related returns other published articles that share at least one tag (or,
 // failing that, the same category) with the given article — the AI-assigned
-// tags (see internal/agent) are the main signal; category is a fallback for
+// tags (see bangla/backend/agent) are the main signal; category is a fallback for
 // articles that predate tagging or where the model returned none.
 func (u *articleUsecase) Related(a *domain.Article, limit int) ([]domain.Article, error) {
 	if limit <= 0 || limit > 12 {

@@ -2,7 +2,7 @@
 // (or sets its password), with access for some days, straight in the
 // database: for staff, or a reader who paid by hand.
 //
-//	go run ./cmd/_epaperuser -login jaber -password <password> -days 3650
+//	go run ./epaper/backend/cmd/epaperuser -login jaber -password <password> -days 3650
 //
 // The login is an email or a plain username. It reads DATABASE_URL (by
 // default the local copy's database, localhost:5433).
@@ -22,7 +22,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"bangla-news-aggregator/internal/english"
+	"bangla-news-aggregator/epaper/backend/domain"
 )
 
 func main() {
@@ -44,7 +44,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
-	if err := db.AutoMigrate(&english.Reader{}, &english.Subscription{}); err != nil {
+	if err := db.AutoMigrate(&domain.Reader{}, &domain.Subscription{}); err != nil {
 		log.Fatalf("tables: %v", err)
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(*password), 12)
@@ -55,9 +55,9 @@ func main() {
 	if shown == "" {
 		shown = strings.TrimSpace(*login)
 	}
-	var r english.Reader
+	var r domain.Reader
 	if db.Where("email = ?", id).First(&r).Error != nil {
-		r = english.Reader{ID: uuid.New(), Email: id, Name: shown, Password: string(hash)}
+		r = domain.Reader{ID: uuid.New(), Email: id, Name: shown, Password: string(hash)}
 		if err := db.Create(&r).Error; err != nil {
 			log.Fatalf("the account: %v", err)
 		}
@@ -68,7 +68,7 @@ func main() {
 	}
 	if *days > 0 {
 		now := time.Now()
-		s := english.Subscription{ID: uuid.New(), ReaderID: r.ID, Starts: now, Ends: now.AddDate(0, 0, *days), PaidVia: "staff"}
+		s := domain.Subscription{ID: uuid.New(), ReaderID: r.ID, Starts: now, Ends: now.AddDate(0, 0, *days), PaidVia: "staff"}
 		if err := db.Create(&s).Error; err != nil {
 			log.Fatalf("access: %v", err)
 		}

@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"bangla-news-aggregator/bangla/backend/agentic"
-	"bangla-news-aggregator/shared/config"
 	"bangla-news-aggregator/bangla/backend/cron"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/config"
 	"bangla-news-aggregator/shared/rss"
 )
 

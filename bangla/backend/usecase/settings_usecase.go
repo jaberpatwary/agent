@@ -4,8 +4,8 @@ import (
 	"errors"
 	"strings"
 
-	"bangla-news-aggregator/shared/ai"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/ai"
 )
 
 const (

@@ -11,12 +11,12 @@ import (
 	"github.com/google/uuid"
 
 	"bangla-news-aggregator/bangla/backend/agent"
-	"bangla-news-aggregator/shared/ai"
 	"bangla-news-aggregator/bangla/backend/domain"
 	"bangla-news-aggregator/bangla/backend/repository"
+	"bangla-news-aggregator/shared/ai"
 )
 
-// Helpers the agentic desk (internal/agentic) uses on top of the worker's
+// Helpers the agentic desk (bangla/backend/agentic) uses on top of the worker's
 // feed fetching, dedupe, image caching and saving.
 
 // RunSettings returns the admin-editable house style and the categories that

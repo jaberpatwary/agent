@@ -11,18 +11,18 @@ pipeline {
   options { timeout(time: 25, unit: 'MINUTES'); disableConcurrentBuilds(); timestamps() }
 
   stages {
-    // cmd/tools holds one-off scripts that each declare main, so only the
-    // server and internal/ are built as a set.
+    // The whole project: the three sites (bangla/, english/, epaper/), shared/
+    // and the server (bangla/tools' one-off scripts are go:build ignore).
     stage('🔨 Build') {
-      steps { sh 'go build ./cmd/server ./internal/...' }
+      steps { sh 'go build ./...' }
     }
 
     stage('🔍 Vet') {
-      steps { sh 'go vet ./cmd/server ./internal/...' }
+      steps { sh 'go vet ./...' }
     }
 
     stage('🧪 Unit Tests') {
-      steps { sh 'go test ./internal/... -count=1' }
+      steps { sh 'go test ./... -count=1' }
     }
 
     stage('🐳 Docker Images') {
@@ -31,7 +31,7 @@ pipeline {
           steps { sh 'docker build -t portal-ci:${BUILD_NUMBER} .' }
         }
         stage('n8n Image') {
-          steps { sh 'docker build -t n8n-ci:${BUILD_NUMBER} n8n' }
+          steps { sh 'docker build -t n8n-ci:${BUILD_NUMBER} bangla/n8n' }
         }
       }
     }

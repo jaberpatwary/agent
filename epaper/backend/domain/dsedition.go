@@ -1,12 +1,13 @@
 package domain
 
 import (
-	endomain "bangla-news-aggregator/english/backend/domain"
 	"math"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // dsEditionLayout is the version of these rules: an edition made by older
@@ -24,31 +25,31 @@ var dsDeskTitles = map[string][]string{
 	DeskCity:      {"CITY"},
 	DeskDistrict:  {"NEWS"},
 	DeskWorld:     {"INTERNATIONAL"},
-	deskEditorial: {"EDITORIAL"},
-	deskOpinion:   {"OPINION"},
-	deskArts:      {"ART&ENT", "SHOWBIZ"},
+	DeskEditorial: {"EDITORIAL"},
+	DeskOpinion:   {"OPINION"},
+	DeskArts:      {"ART&ENT", "SHOWBIZ"},
 	DeskSports:    {"SPORT"},
-	deskBooks:     {"LITERATURE", "DS"},
-	deskLaw:       {"LAW"},
-	deskHealth:    {"HEALTH"},
-	deskSlowReads: {"UNHEARD", "BIG", "GEOPOLITICAL", "INFOCUS"},
-	deskDS:        {"ROUNDTABLE", "DS"},
-	deskWeekend:   {"WEEKEND"},
+	DeskBooks:     {"LITERATURE", "DS"},
+	DeskLaw:       {"LAW"},
+	DeskHealth:    {"HEALTH"},
+	DeskSlowReads: {"UNHEARD", "BIG", "GEOPOLITICAL", "INFOCUS"},
+	DeskDS:        {"ROUNDTABLE", "DS"},
+	DeskWeekend:   {"WEEKEND"},
 	DeskTech:      {"NEWS"},
 	DeskBusiness:  {"BIZFRONT", "BIZINNER", "BIZINNER", "BIZBACK"},
-	deskLifestyle: {"LS"},
-	deskYouth:     {"RS", "CAMPUS"},
+	DeskLifestyle: {"LS"},
+	DeskYouth:     {"RS", "CAMPUS"},
 }
 
 // The desks of the weekly pages, after Art & Entertainment, in this order.
-var dsWeeklyDesks = []string{deskBooks, deskLaw, deskHealth, deskSlowReads, deskDS, deskWeekend, DeskTech, deskPhoto}
+var dsWeeklyDesks = []string{DeskBooks, DeskLaw, DeskHealth, DeskSlowReads, DeskDS, DeskWeekend, DeskTech, DeskPhoto}
 
 // The supplements: their desk, and the edition of the Star's that holds
 // their plans.
 var dsSupplements = []struct{ group, desk, edition string }{
 	{"Business", DeskBusiness, "Business"},
-	{"Rising Star", deskYouth, "Rising Star"},
-	{"Lifestyle", deskLifestyle, "Lifestyle"},
+	{"Rising Star", DeskYouth, "Rising Star"},
+	{"Lifestyle", DeskLifestyle, "Lifestyle"},
 }
 
 // dsPageTitle is the title a desk's page prints in its folio.
@@ -56,15 +57,15 @@ func dsPageTitle(desk, planTitle string) string {
 	switch desk {
 	case DeskTech:
 		return "TECH & STARTUP"
-	case deskPhoto:
+	case DeskPhoto:
 		return "IN PICTURES"
-	case deskSlowReads:
+	case DeskSlowReads:
 		return "SLOW READS"
-	case deskBooks:
+	case DeskBooks:
 		if planTitle == "DS" {
 			return "BOOKS"
 		}
-	case deskDS:
+	case DeskDS:
 		if planTitle == "DS" {
 			return "STAR FEATURES"
 		}
@@ -367,18 +368,18 @@ func (b *dsBuilder) editorialPage(plans []planRef) []EditionPage {
 		return nil
 	}
 	pr := plans[0]
-	eds := b.byDesk[deskEditorial]
-	b.byDesk[deskEditorial] = nil
+	eds := b.byDesk[DeskEditorial]
+	b.byDesk[DeskEditorial] = nil
 	older := len(eds) == 0
 	if older {
-		n := min(2, len(b.older[deskEditorial]))
-		eds = append(eds, b.older[deskEditorial][:n]...)
-		b.older[deskEditorial] = b.older[deskEditorial][n:]
+		n := min(2, len(b.older[DeskEditorial]))
+		eds = append(eds, b.older[DeskEditorial][:n]...)
+		b.older[DeskEditorial] = b.older[DeskEditorial][n:]
 	}
-	if room := min(pr.page.capacity()-len(eds), len(b.byDesk[deskOpinion])-1); room > 0 {
-		eds = append(eds, b.take([]string{deskOpinion}, room)...)
+	if room := min(pr.page.capacity()-len(eds), len(b.byDesk[DeskOpinion])-1); room > 0 {
+		eds = append(eds, b.take([]string{DeskOpinion}, room)...)
 	}
-	p := dsPage(deskEditorial, "", pr, eds)
+	p := dsPage(DeskEditorial, "", pr, eds)
 	p.Older = older
 	return []EditionPage{p}
 }
@@ -460,7 +461,7 @@ func (b *dsBuilder) topUp(pages []EditionPage, fits []dsFit, chars map[string]in
 	}
 	for i := range pages {
 		p := pages[i]
-		if p.Cont || p.Layout == DSPhotosKey || p.Desk == "front" || p.Desk == deskPhoto {
+		if p.Cont || p.Layout == DSPhotosKey || p.Desk == "front" || p.Desk == DeskPhoto {
 			continue
 		}
 		if p.Older || (!DSNews[p.Desk] && p.Desk != "back") {
@@ -630,7 +631,7 @@ func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 
 	// The front page: the day's top stories, the lead first; the back page:
 	// the next.
-	// The AI editor's choice first (dseditor.go), the rest by the home page.
+	// The AI editor's choice first (usecase/editor.go), the rest by the home page.
 	var front, back []EditionPage
 	if fp := first("FRONT"); len(fp) > 0 {
 		cp := fp[0].page.capacity()
@@ -680,8 +681,8 @@ func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 		edPlans = news
 	}
 	editorial := b.editorialPage(edPlans)
-	opinion := pagesOf(deskOpinion, "", first("OPINION"))
-	arts := pagesOf(deskArts, "", append(first("ART&ENT"), first("SHOWBIZ")...))
+	opinion := pagesOf(DeskOpinion, "", first("OPINION"))
+	arts := pagesOf(DeskArts, "", append(first("ART&ENT"), first("SHOWBIZ")...))
 	var weekly []EditionPage
 	for _, d := range dsWeeklyDesks {
 		var plans []planRef
@@ -691,13 +692,13 @@ func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 		switch d {
 		case DeskTech:
 			plans = news
-		case deskPhoto:
+		case DeskPhoto:
 			// The desk's own photo stories, whole, then the day's photographs.
-			if len(b.byDesk[deskPhoto]) > 0 {
-				weekly = append(weekly, b.deskPages(deskPhoto, "", news, 12)...)
+			if len(b.byDesk[DeskPhoto]) > 0 {
+				weekly = append(weekly, b.deskPages(DeskPhoto, "", news, 12)...)
 			}
-			weekly = append(weekly, EditionPage{Name: dsPageTitle(deskPhoto, ""), Title: dsPageTitle(deskPhoto, ""),
-				Layout: DSPhotosKey, Desk: deskPhoto, Stories: []string{}})
+			weekly = append(weekly, EditionPage{Name: dsPageTitle(DeskPhoto, ""), Title: dsPageTitle(DeskPhoto, ""),
+				Layout: DSPhotosKey, Desk: DeskPhoto, Stories: []string{}})
 			continue
 		}
 		weekly = append(weekly, pagesOf(d, "", plans)...)
@@ -706,7 +707,7 @@ func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 	var supps [][]EditionPage
 	for _, sp := range dsSupplements {
 		plans := b.plans.edition(sp.edition)
-		if sp.desk == deskYouth {
+		if sp.desk == DeskYouth {
 			plans = append(plans, b.plans.edition("Campus")...)
 		}
 		pages := pagesOf(sp.desk, sp.group, plans)
@@ -789,7 +790,7 @@ func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time
 	}
 	conts := dsContPages("", n)
 	if n > 0 {
-		conts[n-1].Fillers = b.fillers([]string{DeskNational, DeskCity, DeskDistrict, DeskWorld, DeskSports, deskArts}, max(0, n*room-dhakaOver)*3/2+gaps[""])
+		conts[n-1].Fillers = b.fillers([]string{DeskNational, DeskCity, DeskDistrict, DeskWorld, DeskSports, DeskArts}, max(0, n*room-dhakaOver)*3/2+gaps[""])
 	}
 	out := append([]EditionPage{}, all[:nf]...)
 	out = append(out, conts[:nFront]...)

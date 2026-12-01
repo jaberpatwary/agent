@@ -80,4 +80,3 @@ func TestStrayBackslashesGo(t *testing.T) {
 		t.Errorf("got %q / %q / %q", a.Title, a.Summary, a.Content)
 	}
 }
-

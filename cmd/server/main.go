@@ -79,7 +79,7 @@ func main() {
 	publicH.SetPhotoCheck(cfg.ImageStorageDir, imageBackup)
 	publicH.SetPopular(repository.NewPopularRepository(db))
 	adminH := handler.NewAdminHandler(authUC, articleUC, feedUC, settingsUC, usageUC, worker, cfg.JWTExpiry)
-	// ---- Agentic news desk (see internal/agentic) ----
+	// ---- Agentic news desk (see bangla/backend/agentic) ----
 	journeyRepo := repository.NewJourneyRepository(db)
 	agentRepo := repository.NewAgentRepository(db)
 	// A run in progress when the server last stopped can never finish now.

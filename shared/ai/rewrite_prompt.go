@@ -7,7 +7,7 @@ import (
 
 // SynthesisSource is one publisher's coverage of a real-world event that is
 // being combined with others into a single multi-source article. See
-// internal/agent.Rewriter.RewriteMulti.
+// bangla/backend/agent.Rewriter.RewriteMulti.
 type SynthesisSource struct {
 	Title         string
 	Content       string
@@ -24,7 +24,7 @@ const DefaultHouseStyle = `স্পষ্ট ও সহজবোধ্য প�
 
 // RewriteSystemPrompt is the system role used for both the draft and the
 // review step of the agentic rewrite. houseStyle is admin-editable (stored
-// in app_settings, see internal/agent).
+// in app_settings, see bangla/backend/agent).
 func RewriteSystemPrompt(houseStyle string) string {
 	return fmt.Sprintf(
 		"তুমি একজন অভিজ্ঞ বাংলা সংবাদ সম্পাদক। তোমার কাজ হলো অন্য সংবাদমাধ্যম থেকে আসা একটি খবরকে, "+

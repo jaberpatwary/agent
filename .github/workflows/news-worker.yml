@@ -1,6 +1,6 @@
 name: news-worker
 
-# Runs one pass of the agentic news desk (internal/agentic) on a
+# Runs one pass of the agentic news desk (bangla/backend/agentic) on a
 # schedule, as a free alternative to a Render background worker (Render's
 # free web service has DISABLE_BACKGROUND_WORKER=true — see render.yaml and
 # docs/FREE_HOSTING.md). Stays a no-op until the NEWS_WORKER_ENABLED
@@ -16,7 +16,7 @@ jobs:
   run:
     if: vars.NEWS_WORKER_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # cmd/news-worker.go caps itself at 9 minutes internally; this is a hard
+    # bangla/backend/cmd/news-worker caps itself at 9 minutes internally; this is a hard
     # backstop in case that ever doesn't fire.
     timeout-minutes: 10
     steps:
@@ -48,4 +48,4 @@ jobs:
           # this unset here and let the web service (which does have one, if
           # you mounted a disk) own image caching instead.
           IMAGE_STORAGE_DIR: ""
-        run: go run ./cmd/news-worker
+        run: go run ./bangla/backend/cmd/news-worker

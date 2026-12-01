@@ -252,7 +252,7 @@
 </html>
 {{ end }}
 
-{{/* The AI night editor's notes on an edition (dseditor.go), this computer
+{{/* The AI night editor's notes on an edition (epaper/backend/usecase/editor.go), this computer
      only. */}}
 {{ define "en_ep_editor.html" }}{{ template "acc_head" "AI editor's notes" }}
 <body class="acc">
@@ -285,7 +285,7 @@
 </html>
 {{ end }}
 
-{{/* A signed-in reader's own pages (readerpages.go): the links between
+{{/* A signed-in reader's own pages (epaper/backend/handler/readerpages.go): the links between
      them, and back to the ePaper. Called with the page's name. */}}
 {{ define "acc_mynav" }}
 <nav class="acc-mynav" aria-label="Your account">
