@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -104,20 +103,5 @@ func TestEPaperDraws(t *testing.T) {
 	faq := draw(t, "en_epaper_faq.html", map[string]any{})
 	if !strings.Contains(faq, "Frequently Asked Questions") {
 		t.Error("FAQ page lacks its heading")
-	}
-}
-
-func TestOnlyThisComputerGetsTheInDesignButton(t *testing.T) {
-	for host, want := range map[string]bool{
-		"localhost:8082": true, "127.0.0.1:8082": true, "[::1]:8082": true, "LOCALHOST": true, "localhost": true,
-		"bangla-news-portal.onrender.com": false, "192.168.1.20:8082": false, "localhost.example.com": false, "": false,
-	} {
-		if got := onThisComputer(&http.Request{Host: host}); got != want {
-			t.Errorf("%q: Id button %v, want %v", host, got, want)
-		}
-	}
-	t.Setenv("RENDER", "true") // the hosted site, whatever Host its proxy passes on
-	if onThisComputer(&http.Request{Host: "localhost:8082"}) {
-		t.Error("the site on Render shows the Id button")
 	}
 }

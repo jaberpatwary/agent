@@ -25,7 +25,7 @@ The Daily Star's printed paper. This is the e-paper as the hosted site
 | `backend/handler` | routes under `/epaper`, the pages, the template helpers |
 | `frontend/templates` | the e-paper and its FAQ page |
 | `frontend/static` | `epaper.js`, `epaper.css`, logos, the Denton fonts (served at `/epaper/static`) |
-| `indd-bridge/` | the InDesign bridge: a page as a `.indd` file, on Windows with InDesign |
+| `indd-bridge/` | the InDesign bridge: a page as a `.indd` file, on Windows with InDesign (the hosted site's code; the Id button is off here, as on the hosted site) |
 
 The server (`cmd/server`, `sites.go`) joins it to the English portal: the
 English feed reader's rounds make the edition (or, in a copy, the hosted

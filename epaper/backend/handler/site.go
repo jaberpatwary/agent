@@ -10,12 +10,9 @@ import (
 	"html/template"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -108,30 +105,9 @@ func (s *site) epaper(c *gin.Context) {
 		"PrevDate": domain.Neighbour(dates, ed.Date, 1), "NextDate": domain.Neighbour(dates, ed.Date, -1),
 		"MinDate": domain.Last(dates), "MaxDate": domain.First(dates), "AID": c.Query("aid"),
 		"Ticker": s.viewer.Ticker(), "BanglaDate": domain.BanglaDate(day), "PageCount": main,
-		"InDesign": onThisComputer(c.Request),
+		// No Id button (a page as an InDesign file) here: the page is drawn
+		// as on the hosted site, on this computer too.
 	})
-}
-
-// onThisComputer tells whether the page was asked for by a browser on the
-// computer the portal runs on (http://localhost:8082, http://127.0.0.1:8082).
-// Only there does the e-paper have its Id button: the InDesign bridge that
-// button talks to runs on that computer (epaper/indd-bridge), and the hosted
-// site leaves it out. On Render (which sets RENDER=true) it is never shown,
-// whatever Host its proxy passes on.
-func onThisComputer(r *http.Request) bool {
-	if os.Getenv("RENDER") != "" {
-		return false
-	}
-	host := r.Host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.Trim(host, "[]")
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 // epaperRead counts one opening of an e-paper story (the reader's browser
