@@ -54,9 +54,9 @@ func startEnglish(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagest
 }
 
 // mountEpaperLink sends /epaper, and every address under it, to the
-// e-paper: it runs on its own now (epaper/, its own server and container),
-// at EPAPER_URL (the local copy's http://localhost:8083 by default). The
-// portals' "E-paper" links keep working.
+// e-paper, a site of its own at EPAPER_URL (http://localhost:8083 by
+// default), so the portals' "E-paper" links keep working. Nothing of the
+// e-paper is in this project.
 func mountEpaperLink(r *gin.Engine) {
 	base := strings.TrimRight(strings.TrimSpace(os.Getenv("EPAPER_URL")), "/")
 	if base == "" {
@@ -65,5 +65,5 @@ func mountEpaperLink(r *gin.Engine) {
 	to := func(c *gin.Context) { c.Redirect(http.StatusFound, base+c.Request.URL.RequestURI()) }
 	r.GET("/epaper", to)
 	r.GET("/epaper/*path", to)
-	log.Printf("[main] the e-paper runs on its own: /epaper goes to %s", base)
+	log.Printf("[main] /epaper links go to %s", base)
 }

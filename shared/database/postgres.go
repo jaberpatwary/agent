@@ -1,6 +1,6 @@
 // Package database opens the one Postgres database the two portals share
 // (the Bangla portal and the English portal each keep their own tables in
-// it; the e-paper, a program of its own, keeps its tables there too).
+// it).
 package database
 
 import (

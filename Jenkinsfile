@@ -11,20 +11,18 @@ pipeline {
   options { timeout(time: 25, unit: 'MINUTES'); disableConcurrentBuilds(); timestamps() }
 
   stages {
-    // The whole project: the portal (bangla/, english/, shared/ and the
-    // server; bangla/tools' one-off scripts are go:build ignore), then the
-    // e-paper's code kept here, a Go module of its own (epaper/; it is built
-    // and run as its own Docker project from E:\autonews\epaper).
+    // The whole project: the two portals (bangla/, english/), shared/ and
+    // the server (bangla/tools' one-off scripts are go:build ignore).
     stage('🔨 Build') {
-      steps { sh 'go build ./... && cd epaper && go build ./...' }
+      steps { sh 'go build ./...' }
     }
 
     stage('🔍 Vet') {
-      steps { sh 'go vet ./... && cd epaper && go vet ./...' }
+      steps { sh 'go vet ./...' }
     }
 
     stage('🧪 Unit Tests') {
-      steps { sh 'go test ./... -count=1 && cd epaper && go test ./... -count=1' }
+      steps { sh 'go test ./... -count=1' }
     }
 
     stage('🐳 Docker Images') {

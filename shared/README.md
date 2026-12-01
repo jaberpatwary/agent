@@ -1,7 +1,6 @@
 # Shared
 
-What the two portals (`bangla/`, `english/`) both use. The e-paper
-(`epaper/`) is a program of its own and uses none of it.
+What the two portals (`bangla/`, `english/`) both use.
 
 | Folder | What |
 |---|---|

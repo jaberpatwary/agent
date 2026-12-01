@@ -24,7 +24,6 @@ if ($LASTEXITCODE -ne 0) {
         throw ("Still running: {0}" -f ($running -join ', '))
     }
     Write-Output 'All project containers are stopped. The AI agent cannot run, so no API tokens are used.'
-    Write-Output 'The e-paper is a project of its own and keeps running: "make stop" in E:\autonews\epaper stops it.'
 }
 
 # Optional: also suspend the hosted copy on Render, if a key is configured.

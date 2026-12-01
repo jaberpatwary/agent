@@ -27,7 +27,7 @@ COPY --from=builder /app/server /app/server
 
 # Each portal's pages and files must ship with the binary, at the same paths
 # (html/template loads them from disk at startup): bangla/frontend,
-# english/frontend. The e-paper is an image of its own (epaper/Dockerfile).
+# english/frontend.
 COPY --from=builder /app/bangla/frontend ./bangla/frontend
 COPY --from=builder /app/english/frontend ./english/frontend
 

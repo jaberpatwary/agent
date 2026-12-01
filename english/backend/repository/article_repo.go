@@ -17,8 +17,7 @@ func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(&domain.Article{}, &domain.Seen{})
 }
 
-// ArticleRepository is what the English portal asks of the stories table
-// (the e-paper, a program of its own, reads the table itself).
+// ArticleRepository is what the English portal asks of the stories table.
 type ArticleRepository interface {
 	// The portal's pages: only stories fit to list (listed).
 	Latest(n int) []domain.Article

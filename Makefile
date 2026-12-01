@@ -11,7 +11,6 @@ help:
 	@echo make host-start - resume the hosted Render service
 	@echo make host-stop  - suspend the hosted Render service
 	@echo make jenkins    - start Jenkins CI/CD on http://localhost:8090
-	@echo The e-paper is a project of its own - make start in E:/autonews/epaper
 
 start:
 	$(PS) -File scripts/start.ps1

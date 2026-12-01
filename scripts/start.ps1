@@ -1,5 +1,4 @@
 # make start — bring up the whole project (Postgres, app, n8n) with Docker Compose.
-# The e-paper is a project of its own (E:\autonews\epaper: make start there).
 # AI tokens are only spent while it runs: n8n wakes the agent every 15 minutes.
 # 'Continue': docker prints progress and warnings on stderr, which Windows
 # PowerShell 5.1 would otherwise turn into terminating errors. Failures are
@@ -59,4 +58,3 @@ Write-Output '  Agent desk   http://localhost:8082/admin/agent'
 Write-Output '  n8n          http://localhost:5678'
 Write-Output ''
 Write-Output 'The AI agent now runs every 15 minutes and uses API tokens. Run "make stop" to stop all AI usage.'
-Write-Output 'The e-paper (http://localhost:8083/epaper) is a project of its own: "make start" in E:\autonews\epaper.'

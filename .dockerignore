@@ -6,5 +6,3 @@
 *.log
 server
 /tmp
-# The e-paper is built on its own (epaper/Dockerfile).
-epaper

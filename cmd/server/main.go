@@ -27,8 +27,7 @@ import (
 func main() {
 	cfg := config.Load()
 
-	// One Postgres database for the portals (and the e-paper, a program of
-	// its own); each makes its own tables.
+	// One Postgres database for the two portals; each makes its own tables.
 	db, err := database.Open(cfg)
 	if err != nil {
 		log.Fatalf("[main] database connection failed: %v", err)
@@ -101,8 +100,8 @@ func main() {
 	}
 	router := handler.NewRouter(authUC, publicH, adminH, n8nH, cfg.ImageStorageDir, imageBackup)
 	// The English portal (/en), with its own tables, pages and routes
-	// (english/); the Bangla portal above is unchanged. The e-paper runs on
-	// its own (epaper/): /epaper goes there.
+	// (english/); the Bangla portal above is unchanged. The portals'
+	// "E-paper" links go to the e-paper, a site of its own (sites.go).
 	ingest, err := startEnglish(router, db, cfg, imageBackup)
 	if err != nil {
 		log.Printf("[main] the English portal not started: %v", err)

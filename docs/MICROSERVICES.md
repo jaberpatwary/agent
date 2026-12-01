@@ -1,13 +1,11 @@
 # Microservice architecture (proposal)
 
-Today the system runs as two Go servers: the portal (a modular monolith: the
-Bangla portal, the English portal, the admin panel, images and the AI desk's
-endpoints, with its Postgres database and n8n as the scheduler) and the
-e-paper, already a service of its own (its own project in
-`E:\autonews\epaper`: its own module, Docker project and database, viewer
-and nightly builder together). This document proposes how to split the rest
-into services, which part of today's code each service would come from, the
-order to do it in, and what it costs to run.
+Today the portal runs as one Go server (a modular monolith): the Bangla
+portal, the English portal, the admin panel, images and the AI desk's
+endpoints, with one Postgres database and n8n as the scheduler. This
+document proposes how to split it into services, which part of today's code
+each service would come from, the order to do it in, and what it costs to
+run.
 
 ## 1. The whole picture
 
@@ -17,7 +15,6 @@ flowchart TB
   E([Editors / Admin]) --> GW
   GW[API Gateway + CDN<br/>Traefik / Nginx] --> BW[bangla-web<br/>Bangla portal]
   GW --> EW[english-web<br/>English portal]
-  GW --> PW[epaper-web<br/>E-paper viewer]
   GW --> AW[admin-web<br/>Editors' dashboard]
 
   subgraph CORE[Core services]
@@ -29,18 +26,15 @@ flowchart TB
   BW & EW & AW -->|REST| AS
   BW & EW -->|query| SS
   AW --> AU
-  PW --> EP[(editions + PDF)]
 
   subgraph PIPE[News pipeline]
     FI[feed-ingestor<br/>RSS, sitemaps, full text]
     AD[agent-desk<br/>Bangla AI desk]
     ED[english-desk<br/>classify + rewrite]
     PS[popular-service<br/>most-read lists]
-    EB[epaper-builder<br/>nightly edition]
     AI[ai-gateway<br/>Gemini · Groq · Cohere]
   end
   SCH{{n8n / scheduler}} -->|every 15-20 min| FI
-  SCH -->|00:05 Dhaka| EB
   FI -->|story.found| BUS[[Event bus<br/>NATS / RabbitMQ]]
   BUS --> AD
   BUS --> ED
@@ -52,14 +46,12 @@ flowchart TB
   PS --> AS
   AS -->|article.published| BUS
   BUS --> SS
-  EB -->|yesterday's stories| AS
-  EB --> EP
 
   subgraph DATA[Data]
     PG[(Postgres<br/>articles)]
     PG2[(Postgres<br/>agent runs)]
     RD[(Redis<br/>cache, quota)]
-    OS[(Object storage<br/>photos, PDFs)]
+    OS[(Object storage<br/>photos)]
     IX[(Search index)]
   end
   AS --- PG
@@ -67,7 +59,6 @@ flowchart TB
   AI --- RD
   GW --- RD
   MS --- OS
-  EP --- OS
   SS --- IX
 ```
 
@@ -104,7 +95,6 @@ sequenceDiagram
 | api-gateway | infra | route requests, SSL, rate limits, page cache | none (Render does it) | Redis |
 | bangla-web | web | Daily Star Bangla pages | `bangla/backend/handler` (public), `bangla/frontend/templates/public` | reads article-service |
 | english-web | web | English portal | `english/backend`, `english/frontend` | reads article-service |
-| epaper-web | web | e-paper viewer | `en_epaper.html`, `epaper.js` | editions |
 | admin-web | web | editors' dashboard, approvals, journey | `bangla/backend/handler` (admin) | article-service, auth |
 | auth-service | core | admin login, JWT, later SSO | `bangla/backend/usecase` (auth) | admin_users |
 | article-service | core | stories, status, sections, versions, most-read | `bangla/backend/repository`, `bangla/backend/usecase` | Postgres: articles, en_articles |
@@ -115,7 +105,6 @@ sequenceDiagram
 | english-desk | worker | classify and rewrite English stories | `english/backend/usecase/ingest.go` | writes to article-service |
 | ai-gateway | worker | choose Gemini/Groq/Cohere, quota and cooldowns | `shared/ai/gateway.go` | Redis (quota), ai_usage |
 | popular-service | worker | outlets' most-read lists | `bangla/backend/cron/popular.go` | popular_stories |
-| epaper-builder | job | lay out the edition after midnight, make the PDF | `epaper/backend` (domain, usecase) | editions, object storage |
 | scheduler | infra | when each job runs | n8n (as today) | n8n's own database |
 
 ## 4. Order of the split
@@ -125,7 +114,7 @@ Keep the current server running and move one part out at a time.
 1. **Easy parts:** ai-gateway; media-service with object storage. Both are separate packages today.
 2. **Pipeline:** add the event bus; run feed-ingestor, agent-desk and english-desk as workers; give article-service an API.
 3. **Web:** bangla-web, english-web and admin-web read from article-service, with a Redis cache.
-4. **The rest:** epaper-builder and epaper-web (the e-paper already runs on its own; these would split its viewer from its nightly builder); search-service; auth-service; the gateway and monitoring.
+4. **The rest:** search-service; auth-service; the gateway and monitoring.
 
 The English module already has the same handler → usecase → repository
 layers as the Bangla code (english/backend).
@@ -149,8 +138,8 @@ whole workspace, and one service running all month uses about 720.
 - **Render paid plans:** about $7 per service a month, over $80 in total.
 - **Managed Kubernetes:** the most flexible, and the most expensive and complex.
 
-For a team of one or two, sixteen services at once is too much to operate.
-Recommended first step: split out only four parts (ai-gateway, the news pipeline
-workers, media-service, epaper-builder) and keep the web pages with
+For a team of one or two, this many services at once is too much to operate.
+Recommended first step: split out only three parts (ai-gateway, the news
+pipeline workers, media-service) and keep the web pages with
 article-service for now. Split the rest along the same lines when the team or
 the traffic grows.
