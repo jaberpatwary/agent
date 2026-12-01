@@ -39,8 +39,9 @@ services:
       # the hosted site uses.
       EN_WORKER: "${EN_WORKER:-true}"
       EN_DAILY_REWRITES: "${EN_DAILY_REWRITES:--1}"
-      # The e-paper runs on its own (the "epaper" service below): the portals'
-      # /epaper links go there.
+      # The e-paper is a Docker project of its own, with its own database
+      # (E:\autonews\epaper, http://localhost:8083): the portals' /epaper
+      # links go there.
       EPAPER_URL: "${EPAPER_URL:-http://localhost:8083}"
       # Shared secret for /api/n8n/* (set in .env). Empty disables that API.
       N8N_API_KEY: "${N8N_API_KEY:-}"
@@ -55,75 +56,6 @@ services:
         condition: service_healthy
     # on-failure: restarts after a crash, but not by itself after a PC or Docker
     # restart — nothing runs (and no AI tokens are used) until "make start".
-    restart: on-failure
-
-  # The e-paper, a program of its own (epaper/): http://localhost:8083/epaper
-  # Same database as the portal (its own tables; it reads the English
-  # stories from en_articles). "docker compose up -d epaper" runs it alone.
-  epaper:
-    build: ./epaper
-    ports:
-      - "8083:8080"
-    environment:
-      PORT: "8080"
-      DATABASE_URL: "postgres://postgres:postgres@db:5432/bangla_news?sslmode=disable"
-      # Its "Home" and "Read on thedailystar.net" links (the news portal).
-      PORTAL_URL: "${PORTAL_URL:-http://localhost:8082}"
-      # Its photos, made smaller (under epaper/ in the portal's photo volume).
-      IMAGE_STORAGE_DIR: "/app/data/images"
-      # The e-paper made from The Daily Star's own website: its stories are
-      # read whole from thedailystar.net every 20 minutes (epaper/backend/usecase/
-      # dsfetch.go). This copy only; set DS_EPAPER=false in .env to stop it.
-      DS_EPAPER: "${DS_EPAPER:-true}"
-      # Its AI night editor (epaper/backend/usecase/editor.go): puts stories on
-      # the right desk, chooses the front page's lead, notes problems; a few
-      # calls a night through the AI keys below. DS_AI_EDITOR=false: off.
-      DS_AI_EDITOR: "${DS_AI_EDITOR:-true}"
-      # Without DS_EPAPER: the hosted site's e-paper, copied every 20 minutes
-      # (set EN_MIRROR empty in .env to lay out this copy's own instead, from
-      # the English portal's stories).
-      EN_MIRROR: "${EN_MIRROR-https://bangla-news-portal.onrender.com}"
-      # The sign-in panel (epaper/backend/usecase/accounts.go): the e-paper
-      # only for readers signed in with a subscription (EPAPER_PAYWALL=false
-      # in .env opens it to all). This copy has no payment gateway: a plan is
-      # taken by a test payment, no money taken (EPAPER_PAYMENT=test).
-      EPAPER_PAYWALL: "${EPAPER_PAYWALL:-true}"
-      EPAPER_PAYMENT: "${EPAPER_PAYMENT:-test}"
-      # Optional, in .env: "Login with Google/Facebook" (their OAuth apps, the
-      # address back http://localhost:8083/epaper/auth/google/callback), and
-      # the email that sends a forgotten password's link (else the link is
-      # written in this container's log).
-      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
-      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
-      FACEBOOK_APP_ID: "${FACEBOOK_APP_ID:-}"
-      FACEBOOK_APP_SECRET: "${FACEBOOK_APP_SECRET:-}"
-      SMTP_HOST: "${SMTP_HOST:-}"
-      SMTP_PORT: "${SMTP_PORT:-587}"
-      SMTP_USER: "${SMTP_USER:-}"
-      SMTP_PASS: "${SMTP_PASS:-}"
-      SMTP_FROM: "${SMTP_FROM:-}"
-      # The AI night editor's models (the same keys as the portal's; provider
-      # order in epaper/backend/gateway/ai/gateway.go).
-      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.5-flash}"
-      GEMINI_FALLBACK_MODEL: "${GEMINI_FALLBACK_MODEL:-gemini-3.1-flash-lite}"
-      GEMINI_EXTRA_MODELS: "${GEMINI_EXTRA_MODELS:-}"
-      GROQ_API_KEY: "${GROQ_API_KEY:-}"
-      N8N_GROQ_MODEL: "${N8N_GROQ_MODEL:-openai/gpt-oss-120b}"
-      N8N_CHECK_MODEL: "${N8N_CHECK_MODEL:-openai/gpt-oss-20b}"
-      GROQ_EXTRA_MODELS: "${GROQ_EXTRA_MODELS:-}"
-      COHERE_API_KEY: "${COHERE_API_KEY:-}"
-      COHERE_MODEL: "${COHERE_MODEL:-command-a-03-2025}"
-      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
-      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
-      CLOUDFLARE_MODEL: "${CLOUDFLARE_MODEL:-@cf/openai/gpt-oss-120b}"
-    volumes:
-      - images:/app/data/images
-    depends_on:
-      db:
-        condition: service_healthy
-    # on-failure, as the others: not started by itself after a PC or Docker
-    # restart.
     restart: on-failure
 
   db:

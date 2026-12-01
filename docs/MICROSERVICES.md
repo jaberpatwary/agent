@@ -2,11 +2,12 @@
 
 Today the system runs as two Go servers: the portal (a modular monolith: the
 Bangla portal, the English portal, the admin panel, images and the AI desk's
-endpoints) and the e-paper, already a service of its own (`epaper/`: its own
-module, image and container, viewer and nightly builder together), with one
-Postgres database and n8n as the scheduler. This document proposes how to
-split the rest into services, which part of today's code each service would
-come from, the order to do it in, and what it costs to run.
+endpoints, with its Postgres database and n8n as the scheduler) and the
+e-paper, already a service of its own (its own project in
+`E:\autonews\epaper`: its own module, Docker project and database, viewer
+and nightly builder together). This document proposes how to split the rest
+into services, which part of today's code each service would come from, the
+order to do it in, and what it costs to run.
 
 ## 1. The whole picture
 

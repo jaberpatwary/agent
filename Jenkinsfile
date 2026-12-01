@@ -13,7 +13,8 @@ pipeline {
   stages {
     // The whole project: the portal (bangla/, english/, shared/ and the
     // server; bangla/tools' one-off scripts are go:build ignore), then the
-    // e-paper, a Go module of its own (epaper/).
+    // e-paper's code kept here, a Go module of its own (epaper/; it is built
+    // and run as its own Docker project from E:\autonews\epaper).
     stage('🔨 Build') {
       steps { sh 'go build ./... && cd epaper && go build ./...' }
     }
@@ -30,9 +31,6 @@ pipeline {
       parallel {
         stage('Portal Image') {
           steps { sh 'docker build -t portal-ci:${BUILD_NUMBER} .' }
-        }
-        stage('E-paper Image') {
-          steps { sh 'docker build -t epaper-ci:${BUILD_NUMBER} epaper' }
         }
         stage('n8n Image') {
           steps { sh 'docker build -t n8n-ci:${BUILD_NUMBER} bangla/n8n' }
@@ -57,6 +55,6 @@ pipeline {
   }
 
   post {
-    always { sh 'docker rmi portal-ci:${BUILD_NUMBER} epaper-ci:${BUILD_NUMBER} n8n-ci:${BUILD_NUMBER} || true' }
+    always { sh 'docker rmi portal-ci:${BUILD_NUMBER} n8n-ci:${BUILD_NUMBER} || true' }
   }
 }

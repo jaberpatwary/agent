@@ -1,5 +1,10 @@
 # The e-paper
 
+> **Moved.** The e-paper now lives and runs in `E:\autonews\epaper`, its
+> own project with its own Docker project and database (`make start`
+> there). This folder keeps its code as it was when it moved, and is no
+> longer built or run by this project's Docker; change the e-paper there.
+
 The day's newspaper, page by page (`/epaper`), as The Daily Star's own
 e-paper shows it: the Dhaka Edition and its supplements set on the Star's
 page plans, the story beside the page, search, PDF, InDesign pages, and the

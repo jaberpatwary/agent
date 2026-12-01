@@ -15,8 +15,8 @@ if ($LASTEXITCODE -ne 0) {
     # n8n first: it is the scheduler that wakes the AI agent.
     Write-Output 'Stopping n8n (the agent scheduler)...'
     & docker compose stop n8n
-    Write-Output 'Stopping the app, the e-paper and the database...'
-    & docker compose stop app epaper db
+    Write-Output 'Stopping the app and database...'
+    & docker compose stop app db
     if ($LASTEXITCODE -ne 0) { throw 'docker compose stop failed.' }
 
     $running = & docker compose ps --status running --services
@@ -24,6 +24,7 @@ if ($LASTEXITCODE -ne 0) {
         throw ("Still running: {0}" -f ($running -join ', '))
     }
     Write-Output 'All project containers are stopped. The AI agent cannot run, so no API tokens are used.'
+    Write-Output 'The e-paper is a project of its own and keeps running: "make stop" in E:\autonews\epaper stops it.'
 }
 
 # Optional: also suspend the hosted copy on Render, if a key is configured.
