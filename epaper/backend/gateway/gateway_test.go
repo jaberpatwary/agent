@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // A story page of the site, as it is built (Nov 2026): the reader takes the

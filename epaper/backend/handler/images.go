@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 var (

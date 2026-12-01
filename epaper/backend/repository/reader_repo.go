@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // ReaderRepository is the e-paper's readers: their accounts, the browsers

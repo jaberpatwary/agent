@@ -105,8 +105,8 @@
   <div class="ep-ticker">
     <span class="ep-ticker-label">Breaking News :</span>
     <div class="ep-ticker-track"><div class="ep-ticker-run">
-      {{ range .Ticker }}<a href="/en/article/{{ .ID }}">{{ .Title }}</a>{{ end }}
-      {{ range .Ticker }}<a href="/en/article/{{ .ID }}" aria-hidden="true" tabindex="-1">{{ .Title }}</a>{{ end }}
+      {{ range .Ticker }}<a href="{{ if .FromDS }}{{ .SourceURL }}{{ else }}/en/article/{{ .ID }}{{ end }}"{{ if .FromDS }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>{{ end }}
+      {{ range .Ticker }}<a href="{{ if .FromDS }}{{ .SourceURL }}{{ else }}/en/article/{{ .ID }}{{ end }}" aria-hidden="true" tabindex="-1"{{ if .FromDS }} target="_blank" rel="noopener"{{ end }}>{{ .Title }}</a>{{ end }}
     </div></div>
   </div>
 

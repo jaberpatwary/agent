@@ -14,28 +14,27 @@ import (
 	"sort"
 	"time"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/repository"
 )
 
 // ArticleSource is what the e-paper takes from the English portal: its
-// stories (the English portal's repository).
+// stories, read from their table (repository.ArticleRepository).
 type ArticleSource interface {
-	Latest(n int) []endomain.Article
-	ByIDs(ids []string) []endomain.Article
-	Briefs(ids []string) []endomain.Article
-	PublishedBetween(from, to time.Time, limit int) []endomain.Article
-	PublishedBefore(t time.Time, limit int) []endomain.Article
+	Latest(n int) []domain.Article
+	ByIDs(ids []string) []domain.Article
+	Briefs(ids []string) []domain.Article
+	PublishedBetween(from, to time.Time, limit int) []domain.Article
+	PublishedBefore(t time.Time, limit int) []domain.Article
 	Exists(id string) bool
-	Keep(a endomain.Article) error
+	Keep(a domain.Article) error
 }
 
-// StoryWriter gives a story that came in as a brief its full text (the
-// English portal's feed reader).
+// StoryWriter gives a story that came in as a brief its full text (a feed
+// reader that can rewrite; the e-paper run alone has none).
 type StoryWriter interface {
 	CanRewrite() bool
-	FullText(ctx context.Context, a endomain.Article) (bool, error)
+	FullText(ctx context.Context, a domain.Article) (bool, error)
 }
 
 // EnglishEditions makes the e-paper of each day from the English portal's
@@ -62,23 +61,40 @@ func NewEnglishEditions(editions repository.EditionRepository, articles ArticleS
 // their full text before new stories take the day's rewrites, the past
 // week's editions laid out again when made by older rules.
 func (e *EnglishEditions) Before(ctx context.Context) {
-	now := time.Now().In(endomain.Dhaka)
+	now := time.Now().In(domain.Dhaka)
 	e.plans.Ensure(ctx, now)
 	if err := e.Ensure(now); err != nil {
 		log.Printf("[en] e-paper: %v", err)
 	}
 	fillCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	e.fill(fillCtx, time.Now().In(endomain.Dhaka))
+	e.fill(fillCtx, time.Now().In(domain.Dhaka))
 	cancel()
-	e.RelayRecent(time.Now().In(endomain.Dhaka))
+	e.RelayRecent(time.Now().In(domain.Dhaka))
 }
 
 // After is done after each round: today's edition made again with the new
 // stories, should it be thin.
 func (e *EnglishEditions) After(context.Context) {
-	if err := e.Ensure(time.Now().In(endomain.Dhaka)); err != nil {
+	if err := e.Ensure(time.Now().In(domain.Dhaka)); err != nil {
 		log.Printf("[en] e-paper: %v", err)
 	}
+}
+
+// Start makes the editions on the e-paper's own clock, now and every 20
+// minutes after (the English portal reads its feeds in another program, on
+// the same clock): each round is a Before and an After.
+func (e *EnglishEditions) Start() {
+	go func() {
+		time.Sleep(30 * time.Second)
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+			e.Before(ctx)
+			e.After(ctx)
+			cancel()
+			time.Sleep(20 * time.Minute)
+		}
+	}()
+	log.Printf("[en] the e-paper's own edition is made from the English stories every 20 minutes")
 }
 
 // Ensure makes today's edition (Dhaka date) if it is missing. It holds the
@@ -121,7 +137,7 @@ func (e *EnglishEditions) RelayRecent(now time.Time) {
 	n := 0
 	for i := 1; i <= 6; i++ {
 		d := now.AddDate(0, 0, -i)
-		day := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, endomain.Dhaka)
+		day := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, domain.Dhaka)
 		ed, ok := e.editions.OlderLayout(day.Format("2006-01-02"), domain.EditionLayout)
 		if !ok {
 			continue
@@ -140,8 +156,8 @@ func (e *EnglishEditions) RelayRecent(now time.Time) {
 // stories are the stories a day's edition is made from: those published
 // the day before, or, for a new portal with less than a day of news, the
 // latest ones.
-func (e *EnglishEditions) stories(now time.Time) ([]endomain.Article, error) {
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, endomain.Dhaka)
+func (e *EnglishEditions) stories(now time.Time) ([]domain.Article, error) {
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.Dhaka)
 	// Up to 400: the pages short of text take the day's news beyond their
 	// places, so that no page is left with gaps.
 	stories := e.articles.PublishedBetween(midnight.Add(-24*time.Hour), midnight, 400)
@@ -256,7 +272,7 @@ func (e *EnglishEditions) fillRound(ctx context.Context, now time.Time) bool {
 	for _, p := range pages {
 		ids = append(ids, p.Stories...)
 	}
-	byID := map[string]endomain.Article{}
+	byID := map[string]domain.Article{}
 	for _, a := range e.articles.Briefs(ids) {
 		byID[a.ID.String()] = a
 	}

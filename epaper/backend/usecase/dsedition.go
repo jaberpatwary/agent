@@ -8,10 +8,9 @@ import (
 	"log"
 	"time"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/gateway"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/gateway"
+	"epaper/backend/repository"
 )
 
 // DSEditions makes the Daily Star edition of each day, at midnight
@@ -43,13 +42,13 @@ func (d *DSEditions) Start() {
 	go func() {
 		time.Sleep(45 * time.Second)
 		for {
-			now := time.Now().In(endomain.Dhaka)
+			now := time.Now().In(domain.Dhaka)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 			d.plans.Ensure(ctx, now)
 			date := now.Format("2006-01-02")
 			if now.Hour() == 23 && now.Minute() >= 30 && !refreshed[date] {
 				refreshed[date] = true
-				start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, endomain.Dhaka)
+				start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, domain.Dhaka)
 				n, err := d.fetcher.Refresh(ctx, start)
 				log.Printf("[ds] the day's %d stories read again before midnight (%v)", n, err)
 			}
@@ -115,7 +114,7 @@ func (d *DSEditions) due(date string) string {
 // one) sets the stories' unsure desks and chooses the front and back pages
 // first, and reads the edition after.
 func (d *DSEditions) Build(ctx context.Context, day time.Time) (int, error) {
-	midnight := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, endomain.Dhaka)
+	midnight := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, domain.Dhaka)
 	stories := d.stories.Between(midnight.AddDate(0, 0, -1), midnight)
 	if len(stories) < 8 {
 		return 0, fmt.Errorf("only %d stories of %s read yet", len(stories), midnight.AddDate(0, 0, -1).Format("2 Jan"))

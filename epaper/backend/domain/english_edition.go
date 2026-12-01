@@ -6,11 +6,9 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
-func in(a endomain.Article, section string, subs ...string) bool {
+func in(a Article, section string, subs ...string) bool {
 	if a.Section != section {
 		return false
 	}
@@ -26,18 +24,18 @@ func in(a endomain.Article, section string, subs ...string) bool {
 }
 
 // homeNews is a news page's fare: anything from the news desk but the world.
-func homeNews(a endomain.Article) bool {
+func homeNews(a Article) bool {
 	return (a.Section == "news" && a.Sub != "world") || a.Section == "youth"
 }
 
 // notSupplement: the Back page takes anything the supplements will not.
-func notSupplement(a endomain.Article) bool {
+func notSupplement(a Article) bool {
 	return a.Section != "business" && a.Section != "lifestyle"
 }
 
 // printWeight orders a page's stories for print: whole stories first, then
 // those with a summary, then a bare headline.
-func PrintWeight(a endomain.Article) int {
+func PrintWeight(a Article) int {
 	switch {
 	case !a.Brief():
 		return 2
@@ -70,7 +68,7 @@ func PageName(name string) string {
 }
 
 // leadScore orders the front page: rewritten national news first.
-func leadScore(a endomain.Article) int {
+func leadScore(a Article) int {
 	s := 0
 	if a.Rewritten {
 		s += 4
@@ -100,7 +98,7 @@ func leadScore(a endomain.Article) int {
 //     its own kind or its edition's news while there is any; then, so no
 //     page is left with gaps (a supplement's own news runs short first),
 //     whatever of the day is left.
-func LayoutEdition(stories []endomain.Article, day time.Time) []EditionPage {
+func LayoutEdition(stories []Article, day time.Time) []EditionPage {
 	stories = DropRepeats(stories)
 	used := map[string]bool{}
 	pd := printDayFor(day)
@@ -129,7 +127,7 @@ func LayoutEdition(stories []endomain.Article, day time.Time) []EditionPage {
 			})
 		}
 	}
-	add := func(s *slot, a endomain.Article) bool {
+	add := func(s *slot, a Article) bool {
 		if used[a.ID.String()] {
 			return false
 		}
@@ -138,7 +136,7 @@ func LayoutEdition(stories []endomain.Article, day time.Time) []EditionPage {
 		s.fill.short -= textLen(a)
 		return true
 	}
-	upTo := func(s *slot, n int, match func(endomain.Article) bool, lead bool) {
+	upTo := func(s *slot, n int, match func(Article) bool, lead bool) {
 		if match == nil {
 			return
 		}
@@ -174,11 +172,11 @@ func LayoutEdition(stories []endomain.Article, day time.Time) []EditionPage {
 	for _, s := range slots {
 		if len(s.page.Stories) == 0 {
 			upTo(s, s.fill.max, homeNews, false)
-			upTo(s, s.fill.max, endomain.NotOpinion, false)
+			upTo(s, s.fill.max, NotOpinion, false)
 		}
 	}
 	// 4.
-	share := func(kinds func(*slot) []func(endomain.Article) bool) {
+	share := func(kinds func(*slot) []func(Article) bool) {
 		done := map[*slot]bool{} // nothing of these kinds is left for it
 		for {
 			var best *slot // the page shortest of its text, for its size
@@ -206,11 +204,11 @@ func LayoutEdition(stories []endomain.Article, day time.Time) []EditionPage {
 			}
 		}
 	}
-	share(func(s *slot) []func(endomain.Article) bool {
-		return []func(endomain.Article) bool{s.fill.plan.Match, s.fill.plan.loose, s.fill.any()}
+	share(func(s *slot) []func(Article) bool {
+		return []func(Article) bool{s.fill.plan.Match, s.fill.plan.loose, s.fill.any()}
 	})
-	share(func(*slot) []func(endomain.Article) bool {
-		return []func(endomain.Article) bool{homeNews, endomain.NotOpinion}
+	share(func(*slot) []func(Article) bool {
+		return []func(Article) bool{homeNews, NotOpinion}
 	})
 	// Only a page nothing at all was left for is not printed.
 	var out []EditionPage
@@ -238,14 +236,14 @@ const maxSpares = 12
 
 // any is the news any page of an edition may take: the supplement's own, or
 // for the Dhaka Edition anything but the supplements' and the opinion pages'.
-func (f pageFill) any() func(endomain.Article) bool {
+func (f pageFill) any() func(Article) bool {
 	switch f.group {
 	case "Business":
-		return func(a endomain.Article) bool { return in(a, "business") }
+		return func(a Article) bool { return in(a, "business") }
 	case "Lifestyle":
-		return func(a endomain.Article) bool { return in(a, "lifestyle") || in(a, "culture") }
+		return func(a Article) bool { return in(a, "lifestyle") || in(a, "culture") }
 	case "Campus", "Rising Star":
-		return func(a endomain.Article) bool {
+		return func(a Article) bool {
 			return in(a, "youth") || in(a, "news", "education") || in(a, "news", "technology")
 		}
 	case "":
@@ -257,8 +255,8 @@ func (f pageFill) any() func(endomain.Article) bool {
 // pickStories is the stories not yet placed that match, the front page's
 // main national news first, else whole stories before bare headlines;
 // equal ones keep newest first.
-func pickStories(stories []endomain.Article, used map[string]bool, match func(endomain.Article) bool, front bool) []endomain.Article {
-	cands := []endomain.Article{}
+func pickStories(stories []Article, used map[string]bool, match func(Article) bool, front bool) []Article {
+	cands := []Article{}
 	for _, a := range stories {
 		if !used[a.ID.String()] && match(a) {
 			cands = append(cands, a)
@@ -274,7 +272,7 @@ func pickStories(stories []endomain.Article, used map[string]bool, match func(en
 
 // dropRepeats keeps one story of each piece of news (by its headline's
 // words), preferring one with its full text; the order is kept.
-func DropRepeats(stories []endomain.Article) []endomain.Article {
+func DropRepeats(stories []Article) []Article {
 	words := make([]map[string]bool, len(stories))
 	for i, a := range stories {
 		words[i] = HeadWords(a.Title)
@@ -292,7 +290,7 @@ func DropRepeats(stories []endomain.Article) []endomain.Article {
 			}
 		}
 	}
-	out := make([]endomain.Article, 0, len(stories))
+	out := make([]Article, 0, len(stories))
 	for i, a := range stories {
 		if !drop[i] {
 			out = append(out, a)
@@ -376,7 +374,7 @@ func PlanFor(group, name string) (titlePlan, bool) {
 	return titlePlan{}, false
 }
 
-func Repeats(a endomain.Article, heads []map[string]bool) bool {
+func Repeats(a Article, heads []map[string]bool) bool {
 	w := HeadWords(a.Title)
 	for _, h := range heads {
 		if sameNews(w, h) {

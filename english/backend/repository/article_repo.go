@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"bangla-news-aggregator/english/backend/domain"
 )
@@ -18,8 +17,8 @@ func Migrate(db *gorm.DB) error {
 	return db.AutoMigrate(&domain.Article{}, &domain.Seen{})
 }
 
-// ArticleRepository is what the English portal (and the e-paper, which
-// prints its stories) asks of the stories table.
+// ArticleRepository is what the English portal asks of the stories table
+// (the e-paper, a program of its own, reads the table itself).
 type ArticleRepository interface {
 	// The portal's pages: only stories fit to list (listed).
 	Latest(n int) []domain.Article
@@ -36,20 +35,8 @@ type ArticleRepository interface {
 	TitleSince(title string, since time.Time) bool
 	Create(a *domain.Article) error
 	RewrittenSince(t time.Time) int64
-	SetRewrite(id uuid.UUID, title, content, summary string) error
 	SportsAndBusiness() []domain.Article
 	SetSection(id uuid.UUID, section, sub string) error
-
-	// The e-paper's editions made from these stories.
-	ByIDs(ids []string) []domain.Article
-	Briefs(ids []string) []domain.Article
-	PublishedBetween(from, to time.Time, limit int) []domain.Article
-	PublishedBefore(t time.Time, limit int) []domain.Article
-	Exists(id string) bool
-	// Keep stores a story as another copy of the portal has it (the e-paper
-	// copied from the hosted site): one of ours from the same address gives
-	// way.
-	Keep(a domain.Article) error
 }
 
 type articleRepository struct{ db *gorm.DB }
@@ -157,14 +144,6 @@ func (r *articleRepository) RewrittenSince(t time.Time) int64 {
 	return n
 }
 
-func (r *articleRepository) SetRewrite(id uuid.UUID, title, content, summary string) error {
-	upd := map[string]any{"title": title, "content": content, "rewritten": true, "rewritten_at": time.Now()}
-	if summary != "" {
-		upd["summary"] = summary
-	}
-	return r.db.Model(&domain.Article{}).Where("id = ?", id).Updates(upd).Error
-}
-
 func (r *articleRepository) SportsAndBusiness() []domain.Article {
 	var list []domain.Article
 	r.db.Select("id", "title", "source_url", "section", "sub").
@@ -175,46 +154,4 @@ func (r *articleRepository) SportsAndBusiness() []domain.Article {
 func (r *articleRepository) SetSection(id uuid.UUID, section, sub string) error {
 	return r.db.Model(&domain.Article{}).Where("id = ?", id).
 		Updates(map[string]any{"section": section, "sub": sub}).Error
-}
-
-func (r *articleRepository) ByIDs(ids []string) []domain.Article {
-	var list []domain.Article
-	if len(ids) > 0 {
-		r.db.Where("id IN ?", ids).Find(&list)
-	}
-	return list
-}
-
-func (r *articleRepository) Briefs(ids []string) []domain.Article {
-	var list []domain.Article
-	if len(ids) > 0 {
-		r.db.Where("id IN ? AND (content = '' OR content IS NULL)", ids).Find(&list)
-	}
-	return list
-}
-
-func (r *articleRepository) PublishedBetween(from, to time.Time, limit int) []domain.Article {
-	var list []domain.Article
-	r.db.Where("published_at >= ? AND published_at < ?", from, to).Order("published_at desc").Limit(limit).Find(&list)
-	return list
-}
-
-func (r *articleRepository) PublishedBefore(t time.Time, limit int) []domain.Article {
-	var list []domain.Article
-	r.db.Where("published_at < ?", t).Order("published_at desc").Limit(limit).Find(&list)
-	return list
-}
-
-func (r *articleRepository) Exists(id string) bool {
-	var n int64
-	r.db.Model(&domain.Article{}).Where("id = ?", id).Count(&n)
-	return n > 0
-}
-
-func (r *articleRepository) Keep(a domain.Article) error {
-	tx := r.db
-	if err := tx.Where("source_url = ? AND id <> ?", a.SourceURL, a.ID).Delete(&domain.Article{}).Error; err != nil {
-		return err
-	}
-	return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&a).Error
 }

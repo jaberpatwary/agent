@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // DSStoryRepository is The Daily Star's stories as read from its website
@@ -26,6 +26,9 @@ type DSStoryRepository interface {
 	Before(t time.Time, n int) []domain.DSStory
 	// Since is the stories published since t, not videos, oldest first.
 	Since(t time.Time) []domain.DSStory
+	// Latest is the n newest stories with text, not videos (the breaking
+	// news of the Daily Star edition).
+	Latest(n int) []domain.DSStory
 	KnownURLs(urls []string) map[string]bool
 	CountDesk(desk string, since time.Time) int
 	ReadByOlderRules(rules, n int) []domain.DSStory
@@ -210,4 +213,10 @@ func (r *editorNoteRepository) SaveChoices(note domain.DSEditorNote) error {
 
 func (r *editorNoteRepository) SaveReview(note domain.DSEditorNote) error {
 	return r.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "date"}}, DoUpdates: clause.AssignmentColumns([]string{"issues", "reviewed", "model", "updated_at"})}).Create(&note).Error
+}
+
+func (r *dsStoryRepository) Latest(n int) []domain.DSStory {
+	var list []domain.DSStory
+	r.db.Where("chars > 0 AND desk <> ?", domain.DeskVideo).Order("published_at desc").Limit(n).Find(&list)
+	return list
 }

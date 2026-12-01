@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/gateway"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/gateway"
+	"epaper/backend/repository"
 )
 
 // Plans keeps The Daily Star's page plans of each day: those stored, and a

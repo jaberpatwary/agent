@@ -5,19 +5,17 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // edExport is one edition as /epaper/export hands it out.
 type EdExport struct {
-	Date     string             `json:"date"`
-	Layout   int                `json:"layout"`
-	Pages    json.RawMessage    `json:"pages"`
-	Articles []endomain.Article `json:"articles"`
-	Plans    []PrintPlan        `json:"plans"`  // the Star's page plans its pages are set on
-	Dates    []string           `json:"dates"`  // the editions there are, newest first
-	Ticker   []endomain.Article `json:"ticker"` // the e-paper's breaking news, as the hosted site runs it
+	Date     string          `json:"date"`
+	Layout   int             `json:"layout"`
+	Pages    json.RawMessage `json:"pages"`
+	Articles []Article       `json:"articles"`
+	Plans    []PrintPlan     `json:"plans"`  // the Star's page plans its pages are set on
+	Dates    []string        `json:"dates"`  // the editions there are, newest first
+	Ticker   []Article       `json:"ticker"` // the e-paper's breaking news, as the hosted site runs it
 }
 
 // planDays are the dates of the Star's papers an edition's pages are set on.

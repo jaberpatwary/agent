@@ -9,9 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/usecase"
+	"epaper/backend/domain"
+	"epaper/backend/usecase"
 )
 
 // A signed-in reader's own pages, as The Daily Star's e-paper has them
@@ -46,7 +45,7 @@ func (s *site) profileData(r *domain.Reader, form map[string]string) map[string]
 		if p, ok := domain.PlanByID(sb.Plan); ok {
 			name = p.Name
 		}
-		rows = append(rows, subRow{Plan: name, Amount: sb.Amount, From: sb.Starts.In(endomain.Dhaka), To: sb.Ends.In(endomain.Dhaka),
+		rows = append(rows, subRow{Plan: name, Amount: sb.Amount, From: sb.Starts.In(domain.Dhaka), To: sb.Ends.In(domain.Dhaka),
 			Now: !sb.Starts.After(now) && sb.Ends.After(now)})
 	}
 	var ways []string
@@ -62,7 +61,7 @@ func (s *site) profileData(r *domain.Reader, form map[string]string) map[string]
 	if form == nil {
 		form = map[string]string{"Name": r.Name, "Phone": r.Phone}
 	}
-	return map[string]any{"Form": form, "Subs": rows, "Ways": ways, "FavCount": s.accounts.CountFavourites(r), "Since": r.CreatedAt.In(endomain.Dhaka)}
+	return map[string]any{"Form": form, "Subs": rows, "Ways": ways, "FavCount": s.accounts.CountFavourites(r), "Since": r.CreatedAt.In(domain.Dhaka)}
 }
 
 // profilePage is My Profile: who the reader is, their subscriptions, and

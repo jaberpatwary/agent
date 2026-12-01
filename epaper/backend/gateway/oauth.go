@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // OAuthApp is a sign-in through Google or Facebook (their OAuth app, by

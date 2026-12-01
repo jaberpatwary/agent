@@ -8,8 +8,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 //go:embed printlayouts.json
@@ -131,11 +129,11 @@ func (p printPage) inMast(b printBox) bool {
 // when their own runs short, the rest.
 type titlePlan struct {
 	name  string
-	Match func(endomain.Article) bool
-	loose func(endomain.Article) bool
+	Match func(Article) bool
+	loose func(Article) bool
 }
 
-func any_(endomain.Article) bool { return true }
+func any_(Article) bool { return true }
 
 func planForTitle(group, title string) titlePlan {
 	switch group {
@@ -144,46 +142,46 @@ func planForTitle(group, title string) titlePlan {
 		if name == "" {
 			name = "BizInner"
 		}
-		return titlePlan{name, func(a endomain.Article) bool { return in(a, "business") }, nil}
+		return titlePlan{name, func(a Article) bool { return in(a, "business") }, nil}
 	case "Lifestyle":
-		return titlePlan{"Ls", func(a endomain.Article) bool { return in(a, "lifestyle") }, nil}
+		return titlePlan{"Ls", func(a Article) bool { return in(a, "lifestyle") }, nil}
 	case "Campus", "Rising Star":
-		return titlePlan{group, func(a endomain.Article) bool { return in(a, "youth") || in(a, "news", "education") }, nil}
+		return titlePlan{group, func(a Article) bool { return in(a, "youth") || in(a, "news", "education") }, nil}
 	}
-	city := func(a endomain.Article) bool {
+	city := func(a Article) bool {
 		return in(a, "news", "crime-justice", "accidents-and-fires", "healthcare", "environment")
 	}
 	switch title {
 	case "FRONT":
-		return titlePlan{"Front", endomain.NotOpinion, nil}
+		return titlePlan{"Front", NotOpinion, nil}
 	case "NEWS":
 		return titlePlan{"News", homeNews, notSupplementOrOpinion}
 	case "CITY":
 		return titlePlan{"City", city, homeNews}
 	case "INTERNATIONAL":
-		return titlePlan{"International", func(a endomain.Article) bool { return in(a, "news", "world") }, nil}
+		return titlePlan{"International", func(a Article) bool { return in(a, "news", "world") }, nil}
 	case "EDITORIAL":
-		return titlePlan{"Editorial", func(a endomain.Article) bool { return in(a, "opinion", "editorial", "views") }, nil}
+		return titlePlan{"Editorial", func(a Article) bool { return in(a, "opinion", "editorial", "views") }, nil}
 	case "OPINION":
-		return titlePlan{"Opinion", func(a endomain.Article) bool { return in(a, "opinion") || in(a, "slow-reads") }, nil}
+		return titlePlan{"Opinion", func(a Article) bool { return in(a, "opinion") || in(a, "slow-reads") }, nil}
 	case "ART&ENT", "SHOWBIZ":
-		return titlePlan{"Art&Ent", func(a endomain.Article) bool { return in(a, "culture") }, nil}
+		return titlePlan{"Art&Ent", func(a Article) bool { return in(a, "culture") }, nil}
 	case "SPORT":
-		return titlePlan{"Sport", func(a endomain.Article) bool { return in(a, "sports") }, nil}
+		return titlePlan{"Sport", func(a Article) bool { return in(a, "sports") }, nil}
 	case "BACK":
 		return titlePlan{"Back", notSupplement, nil}
 	case "LAW":
-		return titlePlan{"Law", func(a endomain.Article) bool { return in(a, "ds", "law-our-rights") || in(a, "news", "crime-justice") }, homeNews}
+		return titlePlan{"Law", func(a Article) bool { return in(a, "ds", "law-our-rights") || in(a, "news", "crime-justice") }, homeNews}
 	case "HEALTH":
-		return titlePlan{"Health", func(a endomain.Article) bool {
+		return titlePlan{"Health", func(a Article) bool {
 			return in(a, "news", "healthcare") || in(a, "lifestyle", "health-fitness")
 		}, homeNews}
 	case "LITERATURE":
-		return titlePlan{"Literature", func(a endomain.Article) bool { return in(a, "culture", "books-literature", "heritage") }, nil}
+		return titlePlan{"Literature", func(a Article) bool { return in(a, "culture", "books-literature", "heritage") }, nil}
 	case "BUSINESS":
-		return titlePlan{"Business", func(a endomain.Article) bool { return in(a, "business") }, nil}
+		return titlePlan{"Business", func(a Article) bool { return in(a, "business") }, nil}
 	case "ROUNDTABLE":
-		return titlePlan{"Roundtable", func(a endomain.Article) bool { return in(a, "ds", "roundtables") || in(a, "opinion") }, nil}
+		return titlePlan{"Roundtable", func(a Article) bool { return in(a, "ds", "roundtables") || in(a, "opinion") }, nil}
 	}
 	// The paper's own pages of a day (DS, In Focus, Geopolitical, Weekend ...):
 	// the slow reads and the Star's own features, else the day's news.
@@ -191,10 +189,10 @@ func planForTitle(group, title string) titlePlan {
 	if name != "" {
 		name = strings.ToUpper(name[:1]) + name[1:]
 	}
-	return titlePlan{name, func(a endomain.Article) bool { return in(a, "slow-reads") || in(a, "ds") }, homeNews}
+	return titlePlan{name, func(a Article) bool { return in(a, "slow-reads") || in(a, "ds") }, homeNews}
 }
 
-func notSupplementOrOpinion(a endomain.Article) bool {
+func notSupplementOrOpinion(a Article) bool {
 	return notSupplement(a) && a.Section != "opinion"
 }
 
@@ -261,15 +259,15 @@ type drawnBox struct {
 	Byline     bool
 	Lead       bool
 	Light      bool // set in the light weight of the headline face
-	Story      endomain.Article
+	Story      Article
 	Has        bool
-	Briefs     []endomain.Article
+	Briefs     []Article
 	Quote      string
-	JumpKey    string            // ties a story that goes on to the box it goes on in
-	JumpPage   int               // continues on page
-	JumpCol    int               // in column
-	FromPage   int               // a jump: from page
-	Alt        *endomain.Article // a jump box's own story, set there when the rest it keeps room for fits where it began
+	JumpKey    string   // ties a story that goes on to the box it goes on in
+	JumpPage   int      // continues on page
+	JumpCol    int      // in column
+	FromPage   int      // a jump: from page
+	Alt        *Article // a jump box's own story, set there when the rest it keeps room for fits where it began
 	to         []int
 	// A continuation page's box (the Daily Star edition): the stories begun
 	// earlier whose rest it may hold, in the order of their pages, and the
@@ -340,11 +338,11 @@ func gridCol(x int) int {
 // are neither left half empty nor cut short; the front page keeps its lead
 // in its lead box. What no box takes is returned: the page's spare stories,
 // set under a story too short for its box (epaper.js).
-func fillBoxes(p printPage, stories []endomain.Article) ([]drawnBox, []endomain.Article) {
+func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 	out := make([]drawnBox, len(p.Boxes))
-	left := append([]endomain.Article(nil), stories...)
+	left := append([]Article(nil), stories...)
 	byLength := p.Title != "FRONT"
-	take := func(pred func(endomain.Article) bool) (endomain.Article, bool) {
+	take := func(pred func(Article) bool) (Article, bool) {
 		best := -1
 		for i, a := range left {
 			if pred(a) && (best < 0 || (byLength && textLen(a) > textLen(left[best]))) {
@@ -355,13 +353,13 @@ func fillBoxes(p printPage, stories []endomain.Article) ([]drawnBox, []endomain.
 			}
 		}
 		if best < 0 {
-			return endomain.Article{}, false
+			return Article{}, false
 		}
 		a := left[best]
 		left = append(left[:best], left[best+1:]...)
 		return a, true
 	}
-	hasImage := func(a endomain.Article) bool { return a.ImageURL != "" }
+	hasImage := func(a Article) bool { return a.ImageURL != "" }
 	// The story boxes take their stories biggest first: by the text the paper
 	// set in them (else their size), in the plan's order on the front page.
 	order := []int{}
@@ -513,7 +511,7 @@ func fillBoxes(p printPage, stories []endomain.Article) ([]drawnBox, []endomain.
 
 // textLen is how much text a story has to set: its full text, else its
 // summary.
-func textLen(a endomain.Article) int {
+func textLen(a Article) int {
 	if a.Content != "" {
 		return len(TagStrip.ReplaceAllString(a.Content, ""))
 	}
@@ -641,7 +639,7 @@ func FolioName(title string) string {
 
 // caption is a photo's caption: the story's summary, else its first
 // sentence, else its headline.
-func Caption(a endomain.Article) string {
+func Caption(a Article) string {
 	if s := strings.TrimSpace(a.Summary); s != "" {
 		return s
 	}
@@ -686,13 +684,13 @@ type teaser struct {
 }
 
 // leadOf is a page's main story: its biggest story box's.
-func leadOf(p DrawnPage) (endomain.Article, bool) {
+func leadOf(p DrawnPage) (Article, bool) {
 	for _, b := range p.Boxes {
 		if b.Kind == "story" && b.Has {
 			return b.Story, true
 		}
 	}
-	return endomain.Article{}, false
+	return Article{}, false
 }
 
 // frontTeasers are the strip's four: the Business front's lead (B1), then

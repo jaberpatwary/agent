@@ -1,0 +1,76 @@
+# The e-paper entirely on its own, with a database of its own: for another
+# computer, or to run it with no portal at all.
+#
+#   cd epaper
+#   docker compose --env-file ../.env up -d --build   ->  http://localhost:8083/epaper
+#
+# (--env-file ../.env: the project's AI keys; or keep them in epaper/.env and
+# leave it out.) On this computer the project's docker-compose.yml runs the
+# e-paper with the portal's database, on the same port: run one or the other.
+name: dailystar-epaper
+
+services:
+  epaper:
+    build: .
+    ports:
+      - "8083:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/epaper?sslmode=disable"
+      # Its "Home" link (the news portal, if one runs).
+      PORTAL_URL: "${PORTAL_URL:-http://localhost:8082}"
+      IMAGE_STORAGE_DIR: "/app/data/images"
+      # The Daily Star edition, from thedailystar.net (README.md).
+      DS_EPAPER: "${DS_EPAPER:-true}"
+      DS_AI_EDITOR: "${DS_AI_EDITOR:-true}"
+      EN_MIRROR: "${EN_MIRROR:-}"
+      EPAPER_PAYWALL: "${EPAPER_PAYWALL:-true}"
+      EPAPER_PAYMENT: "${EPAPER_PAYMENT:-test}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      FACEBOOK_APP_ID: "${FACEBOOK_APP_ID:-}"
+      FACEBOOK_APP_SECRET: "${FACEBOOK_APP_SECRET:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.5-flash}"
+      GEMINI_FALLBACK_MODEL: "${GEMINI_FALLBACK_MODEL:-gemini-3.1-flash-lite}"
+      GEMINI_EXTRA_MODELS: "${GEMINI_EXTRA_MODELS:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      N8N_GROQ_MODEL: "${N8N_GROQ_MODEL:-openai/gpt-oss-120b}"
+      N8N_CHECK_MODEL: "${N8N_CHECK_MODEL:-openai/gpt-oss-20b}"
+      GROQ_EXTRA_MODELS: "${GROQ_EXTRA_MODELS:-}"
+      COHERE_API_KEY: "${COHERE_API_KEY:-}"
+      COHERE_MODEL: "${COHERE_MODEL:-command-a-03-2025}"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_MODEL: "${CLOUDFLARE_MODEL:-@cf/openai/gpt-oss-120b}"
+    volumes:
+      - images:/app/data/images
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: epaper
+    # No port on this computer: only the e-paper talks to it.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: on-failure
+
+volumes:
+  pgdata:
+  images:

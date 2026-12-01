@@ -10,14 +10,23 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
-// Migrate makes the e-paper's tables in the shared database (or brings them
-// up to date); ds: the Daily Star edition's too (DS_EPAPER).
+// Migrate makes the e-paper's tables in its database (or brings them up to
+// date); ds: the Daily Star edition's too (DS_EPAPER).
 func Migrate(db *gorm.DB, ds bool) error {
 	if err := db.AutoMigrate(&domain.Edition{}, &domain.EpaperRead{}, &domain.PrintPlan{}); err != nil {
 		return fmt.Errorf("epaper: migrate: %w", err)
+	}
+	// The English portal's stories (en_articles), which the copy's own
+	// edition and a copy of the hosted site's are made of. The portal makes
+	// and keeps that table; the e-paper makes it only on a database of its
+	// own, and never changes the portal's.
+	if !db.Migrator().HasTable(&domain.Article{}) {
+		if err := db.AutoMigrate(&domain.Article{}); err != nil {
+			return fmt.Errorf("epaper: migrate en_articles: %w", err)
+		}
 	}
 	if ds {
 		if err := db.AutoMigrate(&domain.DSStory{}, &domain.DSRank{}, &domain.DSEditorNote{}); err != nil {

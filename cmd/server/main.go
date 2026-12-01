@@ -27,7 +27,8 @@ import (
 func main() {
 	cfg := config.Load()
 
-	// One Postgres database for the three sites; each makes its own tables.
+	// One Postgres database for the portals (and the e-paper, a program of
+	// its own); each makes its own tables.
 	db, err := database.Open(cfg)
 	if err != nil {
 		log.Fatalf("[main] database connection failed: %v", err)
@@ -99,18 +100,17 @@ func main() {
 		log.Println("[main] n8n API enabled at /api/n8n and /api/agent")
 	}
 	router := handler.NewRouter(authUC, publicH, adminH, n8nH, cfg.ImageStorageDir, imageBackup)
-	// The English portal (/en) and the e-paper (/epaper), each with its own
-	// tables, pages and routes (english/, epaper/); the Bangla portal above
-	// is unchanged.
-	articles, ingest, err := startEnglish(router, db, cfg, imageBackup)
+	// The English portal (/en), with its own tables, pages and routes
+	// (english/); the Bangla portal above is unchanged. The e-paper runs on
+	// its own (epaper/): /epaper goes there.
+	ingest, err := startEnglish(router, db, cfg, imageBackup)
 	if err != nil {
 		log.Printf("[main] the English portal not started: %v", err)
-	} else if err := startEpaper(router, db, cfg, articles, ingest); err != nil {
-		log.Printf("[main] the e-paper not started: %v", err)
 	}
 	if ingest != nil {
 		ingest.Start(cronCtx)
 	}
+	mountEpaperLink(router)
 	if controlToken := os.Getenv("AUTONEWS_CONTROL_TOKEN"); controlToken != "" {
 		router.POST("/_control/shutdown", func(c *gin.Context) {
 			host, _, err := net.SplitHostPort(c.Request.RemoteAddr)

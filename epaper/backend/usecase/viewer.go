@@ -8,9 +8,8 @@ import (
 	"strings"
 	"time"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/repository"
 )
 
 // ErrNoStory: no story of the e-paper has that id.
@@ -70,20 +69,20 @@ func (v *Viewer) Dates(n int) []string { return v.editions.Dates(n) }
 var narrowNBSP = strings.NewReplacer(" ", " ")
 
 // Stories is the e-paper's stories by id, as the pages draw them.
-func (v *Viewer) Stories(ids []string, date string) map[string]endomain.Article {
-	byID := map[string]endomain.Article{}
+func (v *Viewer) Stories(ids []string, date string) map[string]domain.Article {
+	byID := map[string]domain.Article{}
 	if len(ids) == 0 {
 		return byID
 	}
 	if v.ds {
-		day, _ := time.ParseInLocation("2006-01-02", date, endomain.Dhaka)
+		day, _ := time.ParseInLocation("2006-01-02", date, domain.Dhaka)
 		for _, st := range v.stories.ByIDs(ids) {
 			byID[st.ID.String()] = st.Article(day)
 		}
 		return byID
 	}
 	for _, a := range v.articles.ByIDs(ids) {
-		if endomain.PlaceholderImage(a.ImageURL) { // an outlet's "no image" picture
+		if domain.PlaceholderImage(a.ImageURL) { // an outlet's "no image" picture
 			a.ImageURL = ""
 		}
 		a.Title, a.Summary, a.Content = narrowNBSP.Replace(a.Title), narrowNBSP.Replace(a.Summary), narrowNBSP.Replace(a.Content)
@@ -177,18 +176,27 @@ func (v *Viewer) Popular(date string) []PopularItem {
 // MirrorBase is the hosted site this copy takes its e-paper from ("": none).
 func (v *Viewer) MirrorBase() string { return v.mirror.Base() }
 
-// Ticker is the breaking news the e-paper shows: the hosted site's in a
-// copy, else this site's latest stories.
-func (v *Viewer) Ticker() []endomain.Article {
+// Ticker is the breaking news the e-paper shows: the Daily Star edition's
+// is the Star's own latest stories; a copy's, the hosted site's; else this
+// site's latest English stories.
+func (v *Viewer) Ticker() []domain.Article {
+	if v.ds {
+		now := time.Now().In(domain.Dhaka)
+		var out []domain.Article
+		for _, st := range v.stories.Latest(12) {
+			out = append(out, st.Article(now))
+		}
+		return out
+	}
 	ids := v.mirror.Ticker()
 	if len(ids) == 0 {
 		return v.articles.Latest(12)
 	}
-	byID := map[string]endomain.Article{}
+	byID := map[string]domain.Article{}
 	for _, a := range v.articles.ByIDs(ids) {
 		byID[a.ID.String()] = a
 	}
-	out := make([]endomain.Article, 0, len(ids))
+	out := make([]domain.Article, 0, len(ids))
 	for _, id := range ids {
 		if a, ok := byID[id]; ok {
 			out = append(out, a)
@@ -208,7 +216,7 @@ func (v *Viewer) Export(date string) (domain.EdExport, error) {
 	for _, p := range pages {
 		ids = append(ids, p.Stories...)
 	}
-	out := domain.EdExport{Date: ed.Date, Layout: ed.Layout, Pages: json.RawMessage(ed.Pages), Articles: []endomain.Article{}, Plans: []domain.PrintPlan{}}
+	out := domain.EdExport{Date: ed.Date, Layout: ed.Layout, Pages: json.RawMessage(ed.Pages), Articles: []domain.Article{}, Plans: []domain.PrintPlan{}}
 	if len(ids) > 0 {
 		out.Articles = append(out.Articles, v.articles.ByIDs(ids)...)
 	}

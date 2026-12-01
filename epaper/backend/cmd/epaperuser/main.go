@@ -2,7 +2,12 @@
 // (or sets its password), with access for some days, straight in the
 // database: for staff, or a reader who paid by hand.
 //
-//	go run ./epaper/backend/cmd/epaperuser -login jaber -password <password> -days 3650
+//	cd epaper
+//	go run ./backend/cmd/epaperuser -login jaber -password <password> -days 3650
+//
+// or, in the e-paper's container:
+//
+//	docker compose exec epaper /app/epaperuser -login jaber -password <password> -days 3650
 //
 // The login is an email or a plain username. It reads DATABASE_URL (by
 // default the local copy's database, localhost:5433).
@@ -22,7 +27,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 func main() {

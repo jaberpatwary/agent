@@ -17,8 +17,7 @@ import (
 	"github.com/PuerkitoBio/goquery"
 	xhtml "golang.org/x/net/html"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // parseDSPage reads a story page of the site: its kicker and headline, the
@@ -49,7 +48,7 @@ func ParseDSPage(page, pageURL string) (domain.DSStory, error) {
 			s.Updated = v
 		case strings.HasPrefix(t, "Published"):
 			// The day only ("27 November 2026"): noon that day, Dhaka.
-			if d, err := time.ParseInLocation("2 January 2006", v, endomain.Dhaka); err == nil {
+			if d, err := time.ParseInLocation("2 January 2006", v, domain.Dhaka); err == nil {
 				s.PublishedAt = d.Add(12 * time.Hour)
 			}
 		}

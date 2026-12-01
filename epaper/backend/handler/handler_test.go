@@ -11,12 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
-func story(section, sub string, i int, rewritten bool) endomain.Article {
-	a := endomain.Article{ID: uuid.New(), Title: fmt.Sprintf("%s %s story %d", section, sub, i), Summary: "A summary.",
+func story(section, sub string, i int, rewritten bool) domain.Article {
+	a := domain.Article{ID: uuid.New(), Title: fmt.Sprintf("%s %s story %d", section, sub, i), Summary: "A summary.",
 		ImageURL: "/img/x.jpg", SourceName: "Dhaka Tribune", SourceURL: fmt.Sprintf("https://example.com/%s/%d", sub, i),
 		Section: section, Sub: sub, Rewritten: rewritten, PublishedAt: time.Now().Add(-time.Duration(i) * time.Minute), CreatedAt: time.Now()}
 	if rewritten {
@@ -25,10 +24,10 @@ func story(section, sub string, i int, rewritten bool) endomain.Article {
 	return a
 }
 
-func sampleStories() []endomain.Article {
-	var out []endomain.Article
+func sampleStories() []domain.Article {
+	var out []domain.Article
 	i := 0
-	for _, s := range endomain.Sections {
+	for _, s := range domain.Sections {
 		for _, sub := range s.Subs {
 			for k := 0; k < 3; k++ {
 				out = append(out, story(s.Key, sub.Key, i, k%2 == 0))
@@ -40,7 +39,7 @@ func sampleStories() []endomain.Article {
 }
 
 // tuesday is a day the Star prints its Lifestyle supplement.
-var tuesday = time.Date(2026, 11, 17, 0, 0, 0, 0, endomain.Dhaka)
+var tuesday = time.Date(2026, 11, 17, 0, 0, 0, 0, domain.Dhaka)
 
 func tpl(t *testing.T) *template.Template {
 	t.Helper()
@@ -60,7 +59,7 @@ func draw(t *testing.T, name string, data map[string]any) string {
 func TestEPaperDraws(t *testing.T) {
 	all := sampleStories()
 	pages := domain.LayoutEdition(all, tuesday)
-	byID := map[string]endomain.Article{}
+	byID := map[string]domain.Article{}
 	for _, a := range all {
 		byID[a.ID.String()] = a
 	}
@@ -171,7 +170,7 @@ func TestSafeNext(t *testing.T) {
 
 // Every page of the panel draws, with its form token and fields.
 func TestAccountPagesDraw(t *testing.T) {
-	now := time.Date(2026, 11, 28, 10, 0, 0, 0, endomain.Dhaka)
+	now := time.Date(2026, 11, 28, 10, 0, 0, 0, domain.Dhaka)
 	r := &domain.Reader{ID: uuid.New(), Email: "reader@example.com", Name: "A Reader"}
 	p, _ := domain.PlanByID(5)
 	base := func(extra map[string]any) map[string]any {
@@ -238,7 +237,7 @@ func TestInitialAndCut(t *testing.T) {
 // The reader's panel in the e-paper, and their own pages, draw with what
 // they show.
 func TestReaderPagesDraw(t *testing.T) {
-	now := time.Date(2026, 11, 29, 10, 0, 0, 0, endomain.Dhaka)
+	now := time.Date(2026, 11, 29, 10, 0, 0, 0, domain.Dhaka)
 	r := &domain.Reader{ID: uuid.New(), Email: "reader@example.com", Name: "A Reader", Phone: "01711000000", Password: "x", CreatedAt: now.AddDate(0, -2, 0)}
 	base := func(extra map[string]any) map[string]any {
 		d := map[string]any{"Token": strings.Repeat("a", 64), "Today": now, "Plans": domain.ReaderPlans, "Paywall": true, "Reader": r}
@@ -297,7 +296,7 @@ func TestReaderPagesDraw(t *testing.T) {
 	// the viewer sends them with.
 	all := sampleStories()
 	pages := domain.LayoutEdition(all, tuesday)
-	byID := map[string]endomain.Article{}
+	byID := map[string]domain.Article{}
 	for _, a := range all {
 		byID[a.ID.String()] = a
 	}

@@ -12,9 +12,9 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/gateway"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/gateway"
+	"epaper/backend/repository"
 )
 
 // Problem is why a reader's request was refused; its text is the key of the

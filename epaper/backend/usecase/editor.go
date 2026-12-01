@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/repository"
-	"bangla-news-aggregator/shared/ai"
+	"epaper/backend/domain"
+	"epaper/backend/gateway/ai"
+	"epaper/backend/repository"
 )
 
 // aiRunner is the AI gateway (ai.Gateway), or a stand-in in tests.

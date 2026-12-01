@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // EPBetaURL is The Daily Star's e-paper, whose page plans of each day the

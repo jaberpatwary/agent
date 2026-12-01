@@ -11,9 +11,8 @@ import (
 	"sync"
 	"time"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/repository"
 )
 
 // Mirror copies the hosted site's editions (with their stories and page
@@ -168,7 +167,7 @@ func (m *Mirror) take(ex domain.EdExport) error {
 }
 
 // store keeps a story as the hosted site has it.
-func (m *Mirror) store(a endomain.Article) error {
+func (m *Mirror) store(a domain.Article) error {
 	if strings.HasPrefix(a.ImageURL, "/") { // a photo the hosted site keeps
 		a.ImageURL = m.base + a.ImageURL
 	}

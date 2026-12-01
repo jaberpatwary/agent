@@ -6,8 +6,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // dsEditionLayout is the version of these rules: an edition made by older
@@ -181,7 +179,7 @@ func creditOf(caption string) (string, string) {
 
 // photoCredit is the credit a photo's caption ends with, as the paper prints
 // it ("PHOTO: RAJIB RAIHAN"); "" when the caption gives none.
-func PhotoCredit(a endomain.Article) string {
+func PhotoCredit(a Article) string {
 	if !a.FromDS {
 		return "PHOTO: COLLECTED"
 	}
@@ -191,7 +189,7 @@ func PhotoCredit(a endomain.Article) string {
 
 // photoCaption is a photo's caption without its credit; a story's first
 // sentence when its photo has none.
-func PhotoCaption(a endomain.Article) string {
+func PhotoCaption(a Article) string {
 	if a.FromDS {
 		if c, _ := creditOf(a.PhotoCaption); c != "" {
 			return c
@@ -540,7 +538,7 @@ type dsFit struct {
 // BRIEF column, has more than the box holds, and the spares no box has room
 // left to take whole) and how much room they leave; and whose photos the
 // pages show.
-func dsMeasure(date string, pages []EditionPage, byID map[string]endomain.Article) ([]dsFit, map[string]bool) {
+func dsMeasure(date string, pages []EditionPage, byID map[string]Article) ([]dsFit, map[string]bool) {
 	drawn, _, _ := DrawPagesWith(date, pages, byID, DSPlanByKey, true)
 	fits := make([]dsFit, len(drawn))
 	shown := map[string]bool{}
@@ -595,7 +593,7 @@ func dsMeasure(date string, pages []EditionPage, byID map[string]endomain.Articl
 // before's), the desks' older stories and the home page's ranks.
 func LayoutDSEdition(stories, older []DSStory, ranks map[string]DSRank, day time.Time, picks DSPicks) []EditionPage {
 	b := &dsBuilder{plans: newDSPlans(day), byDesk: map[string][]DSStory{}, older: map[string][]DSStory{}}
-	byID := map[string]endomain.Article{}
+	byID := map[string]Article{}
 	for _, s := range stories {
 		if s.Chars <= 0 || s.Desk == DeskVideo {
 			continue

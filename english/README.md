@@ -10,7 +10,7 @@ rewrites last.
 | Folder | What |
 |---|---|
 | `backend/domain` | a story (`article.go`), the sections and how a story finds its section (`taxonomy.go`), Dhaka time |
-| `backend/repository` | the stories table: every query the portal (and the e-paper) makes |
+| `backend/repository` | the stories table: every query the portal makes (the e-paper, a program of its own, reads the table itself) |
 | `backend/usecase` | the pages' blocks (`portal.go`, `blocks_gen.go`) and the feed reader (`ingest.go`) |
 | `backend/handler` | routes under `/en`, the pages, the template helpers |
 | `backend/cmd/gen` | makes the page blocks and `chrome.html`/`blocks.html` from saved Daily Star pages |

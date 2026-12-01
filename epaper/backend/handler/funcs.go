@@ -7,8 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
+	"epaper/backend/domain"
 )
 
 // funcs are the helpers the e-paper's templates call.
@@ -22,14 +21,14 @@ func funcs() template.FuncMap {
 			return m
 		},
 		"safeHTML":     func(s string) template.HTML { return template.HTML(s) },
-		"year":         func() int { return time.Now().In(endomain.Dhaka).Year() },
+		"year":         func() int { return time.Now().In(domain.Dhaka).Year() },
 		"upper":        strings.ToUpper,
 		"lower":        strings.ToLower,
-		"subLabel":     endomain.SubLabel,
+		"subLabel":     domain.SubLabel,
 		"dayLabel":     func(d string) string { t, _ := time.Parse("2006-01-02", d); return t.Format("2 Jan 2006") },
-		"paperDate":    func(t time.Time) string { return domain.PaperDate(t.In(endomain.Dhaka)) },
-		"hijri":        func(t time.Time) string { return domain.HijriDate(t.In(endomain.Dhaka)) },
-		"volNo":        func(t time.Time) string { return domain.VolNo(t.In(endomain.Dhaka)) },
+		"paperDate":    func(t time.Time) string { return domain.PaperDate(t.In(domain.Dhaka)) },
+		"hijri":        func(t time.Time) string { return domain.HijriDate(t.In(domain.Dhaka)) },
+		"volNo":        func(t time.Time) string { return domain.VolNo(t.In(domain.Dhaka)) },
 		"jumpHead":     domain.JumpHead,
 		"folioName":    domain.FolioName,
 		"caption":      domain.Caption,
@@ -61,6 +60,6 @@ func initial(name string) string {
 }
 
 // storiesAndFillers are a page's stories and the older ones it may print.
-func storiesAndFillers(p domain.DrawnPage) []endomain.Article {
-	return append(append([]endomain.Article(nil), p.Stories...), p.Fillers...)
+func storiesAndFillers(p domain.DrawnPage) []domain.Article {
+	return append(append([]domain.Article(nil), p.Stories...), p.Fillers...)
 }

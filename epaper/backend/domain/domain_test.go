@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 func TestTheSameNewsIsPrintedOnce(t *testing.T) {
@@ -25,7 +23,7 @@ func TestTheSameNewsIsPrintedOnce(t *testing.T) {
 	e.Title = "State Minister dismisses reports of Indian conditions for Hasina's return"
 	f := story("news", "politics", 6, false)
 	f.Title = "India yet to set formal conditions for Hasina's return, says Shama Obaed"
-	got := DropRepeats([]endomain.Article{a, b, c, d, e, f})
+	got := DropRepeats([]Article{a, b, c, d, e, f})
 	var titles []string
 	for _, s := range got {
 		titles = append(titles, s.Title)
@@ -35,8 +33,8 @@ func TestTheSameNewsIsPrintedOnce(t *testing.T) {
 	}
 }
 
-func story(section, sub string, i int, rewritten bool) endomain.Article {
-	a := endomain.Article{ID: uuid.New(), Title: fmt.Sprintf("%s %s story %d", section, sub, i), Summary: "A summary.",
+func story(section, sub string, i int, rewritten bool) Article {
+	a := Article{ID: uuid.New(), Title: fmt.Sprintf("%s %s story %d", section, sub, i), Summary: "A summary.",
 		ImageURL: "/img/x.jpg", SourceName: "Dhaka Tribune", SourceURL: fmt.Sprintf("https://example.com/%s/%d", sub, i),
 		Section: section, Sub: sub, Rewritten: rewritten, PublishedAt: time.Now().Add(-time.Duration(i) * time.Minute), CreatedAt: time.Now()}
 	if rewritten {
@@ -45,10 +43,10 @@ func story(section, sub string, i int, rewritten bool) endomain.Article {
 	return a
 }
 
-func sampleStories() []endomain.Article {
-	var out []endomain.Article
+func sampleStories() []Article {
+	var out []Article
 	i := 0
-	for _, s := range endomain.Sections {
+	for _, s := range Sections {
 		for _, sub := range s.Subs {
 			for k := 0; k < 3; k++ {
 				out = append(out, story(s.Key, sub.Key, i, k%2 == 0))
@@ -60,7 +58,7 @@ func sampleStories() []endomain.Article {
 }
 
 // tuesday is a day the Star prints its Lifestyle supplement.
-var tuesday = time.Date(2026, 11, 17, 0, 0, 0, 0, endomain.Dhaka)
+var tuesday = time.Date(2026, 11, 17, 0, 0, 0, 0, Dhaka)
 
 func TestEditionPutsEachStoryOnOnePage(t *testing.T) {
 	pages := LayoutEdition(sampleStories(), tuesday)
@@ -119,7 +117,7 @@ func TestLongStoryGetsAPullQuote(t *testing.T) {
 }
 
 func TestThinPagesAreLeftOut(t *testing.T) {
-	var all []endomain.Article
+	var all []Article
 	for i := 0; i < 12; i++ {
 		all = append(all, story("news", "politics", i, true))
 	}
@@ -290,7 +288,7 @@ func TestEditionExportReadsBack(t *testing.T) {
 	}
 	raw, _ := json.Marshal(pages)
 	plan := PrintPlan{Date: "2026-11-26", Plan: `{"date":"2026-11-26","wd":4,"eds":[]}`}
-	out, err := json.Marshal(EdExport{Date: "2026-11-26", Layout: EditionLayout, Pages: raw, Articles: []endomain.Article{a},
+	out, err := json.Marshal(EdExport{Date: "2026-11-26", Layout: EditionLayout, Pages: raw, Articles: []Article{a},
 		Plans: []PrintPlan{plan}, Dates: []string{"2026-11-26"}})
 	if err != nil {
 		t.Fatal(err)
@@ -314,7 +312,7 @@ func TestEditionExportReadsBack(t *testing.T) {
 // is news left.
 func TestShortPagesShareTheDaysNews(t *testing.T) {
 	long := "<p>" + strings.Repeat("A sentence of the story. ", 120) + "</p>" // 3,000 characters
-	var all []endomain.Article
+	var all []Article
 	for i := 0; i < 400; i++ {
 		a := story("news", "politics", i, true)
 		a.Content = long
@@ -325,7 +323,7 @@ func TestShortPagesShareTheDaysNews(t *testing.T) {
 		a.Content = long
 		all = append(all, a)
 	}
-	byID := map[string]endomain.Article{}
+	byID := map[string]Article{}
 	for _, a := range all {
 		byID[a.ID.String()] = a
 	}
@@ -378,7 +376,7 @@ func TestAStoryIsQuotedOnce(t *testing.T) {
 		{X: 210, Y: 609, W: 339, H: 370, Kind: "quote"},
 		{X: 230, Y: 826, W: 300, H: 134, Kind: "quote"},
 	}}
-	boxes, _ := fillBoxes(p, []endomain.Article{a})
+	boxes, _ := fillBoxes(p, []Article{a})
 	if boxes[1].Quote == "" {
 		t.Fatal("the story's quote box has no quote")
 	}
@@ -407,7 +405,7 @@ func TestDeskOf(t *testing.T) {
 		{"youth/careers", "Mokammel Shuvo", "The sea shaped Nasima’s childhood", "", DeskYouth},
 		{"weekend-read/news", "Pinaki Roy", "Against the tide, for the children of Tindu", "", DeskWeekend},
 		{"slow-reads/big-picture", "Karar Zunaid Ahsan", "The dangers of a fragmented health system", "", DeskSlowReads},
-		{"ds/my-endomain.Dhaka", "Jawwad Sami Neogi", "The making of an archive", "", DeskDS},
+		{"ds/my-Dhaka", "Jawwad Sami Neogi", "The making of an archive", "", DeskDS},
 		{"ds/law-our-rights", "", "Rights of the accused", "", DeskLaw},
 		{"health/news", "", "Beyond TB: the hidden danger of a lingering cough", "", DeskHealth},
 		{"news/technology", "Tech & Startup Desk", "WhatsApp users can now schedule messages", "", DeskTech},
@@ -470,7 +468,7 @@ func TestCreditOf(t *testing.T) {
 // pages; every desk has its page, a desk with nothing new its older stories
 // (dated); the text no box holds goes on in continuation pages.
 func TestLayoutDSEdition(t *testing.T) {
-	day := time.Date(2026, 11, 28, 0, 0, 0, 0, endomain.Dhaka)
+	day := time.Date(2026, 11, 28, 0, 0, 0, 0, Dhaka)
 	yesterday := day.AddDate(0, 0, -1).Add(9 * time.Hour)
 	counts := map[string]int{DeskNational: 18, DeskCity: 4, DeskDistrict: 20, DeskSports: 27, DeskArts: 7, DeskOpinion: 3,
 		DeskEditorial: 2, DeskSlowReads: 3, DeskTech: 1, DeskYouth: 1, DeskBusiness: 6, DeskPhoto: 1}
@@ -558,7 +556,7 @@ func TestLayoutDSEdition(t *testing.T) {
 	// Drawn as the e-paper draws it, every story of the day is set once in
 	// a box with its text (a story box, the IN BRIEF column or among a page's
 	// spares): a news photo box never takes a story's text away.
-	byID := map[string]endomain.Article{}
+	byID := map[string]Article{}
 	for _, s := range append(append([]DSStory{}, stories...), older...) {
 		byID[s.ID.String()] = s.Article(day)
 	}

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/gateway"
-	"bangla-news-aggregator/epaper/backend/repository"
+	"epaper/backend/domain"
+	"epaper/backend/gateway"
+	"epaper/backend/repository"
 )
 
 // DSFetcher keeps The Daily Star's stories as its website has them: the new

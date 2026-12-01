@@ -1,6 +1,6 @@
 # The Daily Star e-paper from the website (local only)
 
-The e-paper at `http://localhost:8082/epaper` can be made from The Daily
+The e-paper at `http://localhost:8083/epaper` can be made from The Daily
 Star's own website instead of the copy's sources. Every story the site
 published the day before is printed whole, on its desk's pages, set like the
 Star's printed pages (the page plans read from epbeta), ready at midnight.
@@ -9,11 +9,11 @@ It runs only on this computer. Nothing of it is pushed to Render.
 
 ## Turning it on
 
-`docker-compose.yml` sets `DS_EPAPER: "${DS_EPAPER:-true}"`. Rebuild and
-start the app:
+`docker-compose.yml` sets `DS_EPAPER: "${DS_EPAPER:-true}"` for the
+e-paper's own container. Rebuild and start it:
 
 ```
-docker compose up -d --build app
+docker compose up -d --build epaper
 ```
 
 With `DS_EPAPER=false` the e-paper is the copy's own (or the hosted site's,
@@ -49,8 +49,9 @@ A computer that was off at midnight makes the edition as soon as it is on.
 
 ## The AI night editor
 
-When the edition is laid out, an AI editor (the portal's AI gateway:
-Gemini, then Groq, Cohere, Cloudflare, whichever answers) does three things
+When the edition is laid out, an AI editor (the e-paper's AI gateway,
+`backend/gateway/ai`, with the portal's keys: Gemini, then Groq, Cohere,
+Cloudflare, whichever answers) does three things
 an editor does:
 
 1. **Desks.** A story whose desk the rules only guessed (city, district,
@@ -65,7 +66,7 @@ Its work is kept (`ds_editor_notes`), so laying the edition out again asks
 it nothing. With no answer from the AI the edition is laid out by the rules
 alone. It is a few calls a night. `DS_AI_EDITOR=false` turns it off.
 
-Its notes are at `http://localhost:8082/epaper/editor` (this computer only;
+Its notes are at `http://localhost:8083/epaper/editor` (this computer only;
 also in the e-paper's menu).
 
 ## Checking an edition
@@ -73,7 +74,7 @@ also in the e-paper's menu).
 Each layout rule change bumps `DSEditionLayout` (epaper/backend/domain/dsedition.go),
 so the day's edition is laid out again by itself on the next start.
 
-`go test ./epaper/... -run 'DS|DeskOf|HomeOrder'` checks the rules: every
+`go test ./... -run 'DS|DeskOf|HomeOrder'` (in `epaper/`) checks the rules: every
 story of the day once, every desk with a page, continuation pages present.
 
 The e-paper itself can be checked in a browser: `window.EPerrors` stays
@@ -90,16 +91,18 @@ subscription; `EPAPER_PAYWALL=false` in `.env` opens it to all.
 | Setting (`.env`) | What |
 |---|---|
 | `EPAPER_PAYMENT=test` | this copy has no payment gateway: a plan is taken by a test payment, no money taken |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Login with Google" (address back: `http://localhost:8082/epaper/auth/google/callback`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Login with Google" (address back: `http://localhost:8083/epaper/auth/google/callback`) |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | "Login with Facebook" (address back: `.../epaper/auth/facebook/callback`) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | the email that sends a forgotten password's link; without it the link is written in the app's log (`docker compose logs app`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | the email that sends a forgotten password's link; without it the link is written in the e-paper's log (`docker compose logs epaper`) |
 
 An account can also be made by hand (staff, a reader who paid otherwise),
 with a username or an email and days of access:
 
 ```
-go run ./epaper/backend/cmd/epaperuser -login jaber -password <password> -days 3650
+docker compose exec epaper /app/epaperuser -login jaber -password <password> -days 3650
 ```
+
+(or, without Docker, `go run ./backend/cmd/epaperuser ...` in `epaper/`).
 
 Passwords are kept as bcrypt hashes; "Remember Me" keeps a reader signed in
 for 30 days, else for the day. Every form carries a token against forged
@@ -128,13 +131,14 @@ ones below it.
 
 | Folder | What |
 |---|---|
-| `epaper/backend/domain` | the rules, with no database or web: editions and pages, The Daily Star's stories and their desks (`dsstory.go`), laying out the Daily Star edition (`dsedition.go`) and the English one (`english_edition.go`), the Star's page plans (`print.go`, `printplan.go`), drawing the pages (`draw.go`: `dsContinue`, `dsPhotos`), readers and plans (`reader.go`) |
-| `epaper/backend/repository` | the database: editions, plans, reads (`edition_repo.go`), the Star's stories and the AI editor's notes (`dsstory_repo.go`), readers, sessions, subscriptions, favourites (`reader_repo.go`) |
-| `epaper/backend/gateway` | the world outside: the Star's website (`dsweb.go`), epbeta's page plans (`epbeta.go`), photos made smaller (`images.go`), email (`mail.go`), Google and Facebook (`oauth.go`) |
+| `epaper/backend/domain` | the rules, with no database or web: editions and pages, The Daily Star's stories and their desks (`dsstory.go`), the English stories and their sections (`story.go`, `sections.go`), laying out the Daily Star edition (`dsedition.go`) and the English one (`english_edition.go`), the Star's page plans (`print.go`, `printplan.go`), drawing the pages (`draw.go`: `dsContinue`, `dsPhotos`), readers and plans (`reader.go`) |
+| `epaper/backend/repository` | the database: editions, plans, reads (`edition_repo.go`), the Star's stories and the AI editor's notes (`dsstory_repo.go`), the English stories (`article_repo.go`), readers, sessions, subscriptions, favourites (`reader_repo.go`) |
+| `epaper/backend/gateway` | the world outside: the Star's website (`dsweb.go`), epbeta's page plans (`epbeta.go`), photos made smaller (`images.go`), email (`mail.go`), Google and Facebook (`oauth.go`), the AI models (`ai/`) |
 | `epaper/backend/usecase` | what the e-paper does: reading the site (`dsfetch.go`), the midnight edition (`dsedition.go`), the AI night editor (`editor.go`), the English edition (`editions.go`), the copy of the hosted site (`mirror.go`), what the pages show (`viewer.go`), the readers (`accounts.go`) |
 | `epaper/backend/handler` | the web side: routes, pages, cookies and forms (`site.go`, `accounts.go`, `readerpages.go`) |
 | `epaper/frontend/templates` | the pages: the e-paper (`en_epaper.html`), the readers' panel (`en_epaper_account.html`), FAQs, 404 |
 | `epaper/frontend/static` | `epaper.js` (setting the text, the continuation pages), `epaper.css`, `account.css`, fonts, logos |
 | `epaper/indd-bridge` | the InDesign bridge: pages as `.indd` |
+| `epaper/backend/cmd/server` | the e-paper's own server: its settings and the pieces joined |
 | `epaper/backend/cmd/epaperuser` | a reader account made by hand |
 

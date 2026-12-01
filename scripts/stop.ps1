@@ -15,8 +15,8 @@ if ($LASTEXITCODE -ne 0) {
     # n8n first: it is the scheduler that wakes the AI agent.
     Write-Output 'Stopping n8n (the agent scheduler)...'
     & docker compose stop n8n
-    Write-Output 'Stopping the app and database...'
-    & docker compose stop app db
+    Write-Output 'Stopping the app, the e-paper and the database...'
+    & docker compose stop app epaper db
     if ($LASTEXITCODE -ne 0) { throw 'docker compose stop failed.' }
 
     $running = & docker compose ps --status running --services

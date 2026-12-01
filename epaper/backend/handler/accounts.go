@@ -13,9 +13,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/usecase"
+	"epaper/backend/domain"
+	"epaper/backend/usecase"
 )
 
 // The e-paper's readers' panel, as The Daily Star's e-paper opens (its user
@@ -172,12 +171,12 @@ func problem(err error) string {
 func (s *site) accountPage(c *gin.Context, code int, name string, data map[string]any) {
 	r := s.reader(c)
 	data["Token"] = s.csrf(c)
-	data["Today"] = time.Now().In(endomain.Dhaka)
+	data["Today"] = time.Now().In(domain.Dhaka)
 	data["Reader"] = r
 	data["Sub"] = s.accounts.Active(r)
 	if r != nil {
 		if u := s.accounts.PaidUntil(r); !u.IsZero() {
-			data["Until"] = u.In(endomain.Dhaka)
+			data["Until"] = u.In(domain.Dhaka)
 		}
 	}
 	data["Plans"] = domain.ReaderPlans
@@ -369,7 +368,7 @@ func (s *site) subscribePage(c *gin.Context) {
 	}
 	data := map[string]any{"Plan": plan, "Payment": s.accounts.Payment()}
 	from, to := s.accounts.PlanDays(r, *plan)
-	data["From"], data["To"] = from.In(endomain.Dhaka), to.In(endomain.Dhaka)
+	data["From"], data["To"] = from.In(domain.Dhaka), to.In(domain.Dhaka)
 	if s.accounts.Payment() != "test" {
 		data["Err"] = accountErrors["payment-off"]
 	}

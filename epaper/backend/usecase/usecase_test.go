@@ -9,9 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/shared/ai"
+	"epaper/backend/domain"
+	"epaper/backend/gateway/ai"
 )
 
 // fakeAI answers the AI editor's questions with what the test gives it,
@@ -42,7 +41,7 @@ func TestAIJSON(t *testing.T) {
 // The editor puts a guessed desk right; a desk the rules are sure of it
 // leaves alone; an answer that is no desk changes nothing.
 func TestEditorDesks(t *testing.T) {
-	day := time.Date(2026, 11, 27, 9, 0, 0, 0, endomain.Dhaka)
+	day := time.Date(2026, 11, 27, 9, 0, 0, 0, domain.Dhaka)
 	stories := []domain.DSStory{
 		dsTestStory(1, domain.DeskNational, day, 2000, true), // the mosquito story: the city's
 		dsTestStory(2, domain.DeskNational, day, 2000, true), // a village's: the districts'
@@ -78,7 +77,7 @@ func TestEditorDesks(t *testing.T) {
 // The editor's front page comes first, the lead first; the back page takes
 // none of the front's; numbers out of range are let go.
 func TestEditorFront(t *testing.T) {
-	day := time.Date(2026, 11, 27, 9, 0, 0, 0, endomain.Dhaka)
+	day := time.Date(2026, 11, 27, 9, 0, 0, 0, domain.Dhaka)
 	var stories []domain.DSStory
 	ranks := map[string]domain.DSRank{}
 	for i := 1; i <= 6; i++ {
@@ -119,7 +118,7 @@ func TestEditorFront(t *testing.T) {
 		t.Errorf("sport on the back: %v", sp.Back)
 	}
 	// Laid out with the editor's choice, its lead leads the front page.
-	pages := domain.LayoutDSEdition(stories, nil, ranks, time.Date(2026, 11, 28, 0, 0, 0, 0, endomain.Dhaka), p)
+	pages := domain.LayoutDSEdition(stories, nil, ranks, time.Date(2026, 11, 28, 0, 0, 0, 0, domain.Dhaka), p)
 	if pages[0].Name != "FRONT" || len(pages[0].Stories) < 2 || pages[0].Stories[0] != p.Front[0] || pages[0].Stories[1] != p.Front[1] {
 		t.Errorf("front page %v", pages[0].Stories)
 	}

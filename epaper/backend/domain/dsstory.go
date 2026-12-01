@@ -6,20 +6,18 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // Article is the story as the e-paper draws it: the site's text and photo,
 // its byline, kicker and caption; dated when it is older than the edition's
 // day (a desk's latest story on a day it had nothing new).
-func (s DSStory) Article(day time.Time) endomain.Article {
-	a := endomain.Article{ID: s.ID, Title: s.Title, Summary: s.Lede, Content: s.Body, ImageURL: s.Photo, SourceName: "The Daily Star",
+func (s DSStory) Article(day time.Time) Article {
+	a := Article{ID: s.ID, Title: s.Title, Summary: s.Lede, Content: s.Body, ImageURL: s.Photo, SourceName: "The Daily Star",
 		SourceURL: s.URL, Section: s.Desk, PublishedAt: s.PublishedAt, CreatedAt: s.CreatedAt,
 		Byline: s.Byline, Kicker: s.Kicker, PhotoCaption: s.PhotoCaption, FromDS: true}
-	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, endomain.Dhaka).AddDate(0, 0, -1)
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, Dhaka).AddDate(0, 0, -1)
 	if s.PublishedAt.Before(start) {
-		a.Dated = strings.ToUpper(s.PublishedAt.In(endomain.Dhaka).Format("2 January 2006"))
+		a.Dated = strings.ToUpper(s.PublishedAt.In(Dhaka).Format("2 January 2006"))
 	}
 	return a
 }

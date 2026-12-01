@@ -1,6 +1,6 @@
-// Package database opens the one Postgres database the three sites share
-// (the Bangla portal, the English portal and the e-paper each keep their
-// own tables in it).
+// Package database opens the one Postgres database the two portals share
+// (the Bangla portal and the English portal each keep their own tables in
+// it; the e-paper, a program of its own, keeps its tables there too).
 package database
 
 import (
@@ -15,7 +15,7 @@ import (
 )
 
 // Open connects to Postgres (DATABASE_URL) and checks it answers. It makes
-// no tables: each site makes its own (bangla, english and epaper
+// no tables: each portal makes its own (the bangla and english
 // repositories, Migrate).
 func Open(cfg *config.Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{

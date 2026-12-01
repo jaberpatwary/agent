@@ -1,7 +1,7 @@
 // Package handler is the e-paper's web side: its routes under /epaper, its
-// pages drawn from epaper/frontend/templates, its files served from
-// epaper/frontend/static, the readers' cookies and forms. What it shows
-// comes from the usecases.
+// pages drawn from frontend/templates, its files served from
+// frontend/static, the readers' cookies and forms. What it shows comes from
+// the usecases.
 package handler
 
 import (
@@ -21,17 +21,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	endomain "bangla-news-aggregator/english/backend/domain"
-	"bangla-news-aggregator/epaper/backend/domain"
-	"bangla-news-aggregator/epaper/backend/gateway"
-	"bangla-news-aggregator/epaper/backend/usecase"
+	"epaper/backend/domain"
+	"epaper/backend/gateway"
+	"epaper/backend/usecase"
 )
 
-// Where the e-paper's pages and files are kept, from the project folder
-// (the server runs there; the Docker image keeps the same layout).
+// Where the e-paper's pages and files are kept, from the e-paper's own
+// folder (the server runs there; its Docker image keeps the same layout).
 var (
-	TemplateDir = "epaper/frontend/templates"
-	StaticDir   = "epaper/frontend/static"
+	TemplateDir = "frontend/templates"
+	StaticDir   = "frontend/static"
 )
 
 type site struct {
@@ -80,6 +79,7 @@ func Mount(r *gin.Engine, viewer *usecase.Viewer, accounts *usecase.Accounts, im
 	r.POST("/epaper/fav/:id", s.favPost)
 	r.GET("/epaper/editor", s.editorNotes) // the AI night editor's notes, this computer only
 	r.GET("/epaper/img", s.images.Serve)   // the e-paper's photos, made smaller
+	r.NoRoute(s.notFound)                  // the e-paper has the whole server to itself
 	return nil
 }
 
@@ -120,7 +120,7 @@ func (s *site) withReader(c *gin.Context, data map[string]any) map[string]any {
 	if r := s.reader(c); r != nil {
 		data["Reader"], data["Token"] = r, s.csrf(c)
 		if u := s.accounts.PaidUntil(r); !u.IsZero() {
-			data["Until"] = u.In(endomain.Dhaka)
+			data["Until"] = u.In(domain.Dhaka)
 		}
 	}
 	return data
@@ -154,7 +154,7 @@ func (s *site) epaper(c *gin.Context) {
 	// Every story on every page, for the page drawings and the pop-ups.
 	drawn, groups, main, ids := s.viewer.Draw(ed.Date, pages)
 	dates := s.viewer.Dates(366)
-	day, _ := time.ParseInLocation("2006-01-02", ed.Date, endomain.Dhaka)
+	day, _ := time.ParseInLocation("2006-01-02", ed.Date, domain.Dhaka)
 	s.render(c, http.StatusOK, "en_epaper.html", s.withReader(c, map[string]any{
 		"Date": ed.Date, "Day": day, "Pages": drawn, "Groups": groups, "Page": pg, "View": view, "Dates": dates,
 		"PrevDate": domain.Neighbour(dates, ed.Date, 1), "NextDate": domain.Neighbour(dates, ed.Date, -1),
@@ -165,7 +165,7 @@ func (s *site) epaper(c *gin.Context) {
 }
 
 // onThisComputer tells whether the page was asked for by a browser on the
-// computer the portal runs on (http://localhost:8082, http://127.0.0.1:8082).
+// computer the e-paper runs on (http://localhost:8083, http://127.0.0.1:8083).
 // Only there does the e-paper have its Id button: the InDesign bridge that
 // button talks to runs on that computer (epaper/indd-bridge), and the hosted
 // site leaves it out. On Render (which sets RENDER=true) it is never shown,

@@ -1,4 +1,4 @@
-# make start — bring up the whole project (Postgres, app, n8n) with Docker Compose.
+# make start — bring up the whole project (Postgres, app, e-paper, n8n) with Docker Compose.
 # AI tokens are only spent while it runs: n8n wakes the agent every 15 minutes.
 # 'Continue': docker prints progress and warnings on stderr, which Windows
 # PowerShell 5.1 would otherwise turn into terminating errors. Failures are
@@ -31,7 +31,7 @@ if (-not (Test-Docker)) {
     }
 }
 
-Write-Output 'Starting database, app and n8n (rebuilding the app if the code changed)...'
+Write-Output 'Starting database, app, e-paper and n8n (rebuilding what changed)...'
 & docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed.' }
 
@@ -47,11 +47,14 @@ function Wait-Url([string] $Url, [string] $Name) {
     throw ("{0} did not become healthy. Check: docker compose logs" -f $Name)
 }
 Wait-Url 'http://localhost:8082/health' 'App'
+Wait-Url 'http://localhost:8083/health' 'E-paper'
 Wait-Url 'http://localhost:5678/healthz' 'n8n'
 
 Write-Output ''
 Write-Output 'Bangla News is running:'
 Write-Output '  Website      http://localhost:8082'
+Write-Output '  English      http://localhost:8082/en/'
+Write-Output '  E-paper      http://localhost:8083/epaper'
 Write-Output '  Admin        http://localhost:8082/admin/login'
 Write-Output '  Agent desk   http://localhost:8082/admin/agent'
 Write-Output '  n8n          http://localhost:5678'

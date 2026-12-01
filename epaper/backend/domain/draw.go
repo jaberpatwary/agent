@@ -5,22 +5,20 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	endomain "bangla-news-aggregator/english/backend/domain"
 )
 
 // drawPages sets an edition's pages for the template: each page's stories in
 // the boxes of the Star's page it is set like, the stories that go on to
 // another page tied to the box they go on in ("SEE PAGE 2 COL 4" and "FROM
 // PAGE 1"), and the pages grouped by supplement.
-func DrawPages(date string, pages []EditionPage, byID map[string]endomain.Article) ([]DrawnPage, []PageGroup, int) {
+func DrawPages(date string, pages []EditionPage, byID map[string]Article) ([]DrawnPage, []PageGroup, int) {
 	return DrawPagesWith(date, pages, byID, printPageByKey, false)
 }
 
 // drawPagesWith draws pages by the plans planOf finds; for the Daily Star
 // edition (ds) every story's rest goes on in its group's continuation pages
 // instead of the Star's own jumps.
-func DrawPagesWith(date string, pages []EditionPage, byID map[string]endomain.Article, planOf func(string) (printPage, bool), ds bool) ([]DrawnPage, []PageGroup, int) {
+func DrawPagesWith(date string, pages []EditionPage, byID map[string]Article, planOf func(string) (printPage, bool), ds bool) ([]DrawnPage, []PageGroup, int) {
 	var drawn []DrawnPage
 	var groups []PageGroup
 	main := 0
@@ -233,7 +231,7 @@ func dsPhotos(d *DrawnPage) {
 		return
 	}
 	shown := map[string]bool{}
-	var unseen []endomain.Article
+	var unseen []Article
 	for _, b := range d.Boxes {
 		if !b.Has || b.Kind != "story" {
 			continue
@@ -310,21 +308,21 @@ type DrawnPage struct {
 	GNo     int
 	Name    string
 	Group   string
-	Stories []endomain.Article
+	Stories []Article
 	// The Star's page it is set like: its key, title ("NEWS"), size in the
 	// paper's units, where the stories start under the folio, and the boxes.
 	Key       string
 	Title     string
 	W, H, Top int
 	Boxes     []drawnBox
-	Spares    []endomain.Article // stories no box took, set under a story too short for its box
+	Spares    []Article // stories no box took, set under a story too short for its box
 	// The Daily Star edition's: the desk it prints, a continuation page, a
 	// page of the desk's older stories, the older stories the continuation
 	// pages may print should they have room left.
 	Desk    string
 	Cont    bool
 	Older   bool
-	Fillers []endomain.Article
+	Fillers []Article
 }
 
 // pageGroup is the Dhaka Edition or a supplement, with its pages.

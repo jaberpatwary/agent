@@ -1,10 +1,12 @@
 # Microservice architecture (proposal)
 
-Today the whole system runs as one Go server (a modular monolith): the Bangla
-portal, the English portal, the e-paper, the admin panel, images and the AI
-desk's endpoints, with one Postgres database and n8n as the scheduler. This
-document proposes how to split it into services, which part of today's code
-each service would come from, the order to do it in, and what it costs to run.
+Today the system runs as two Go servers: the portal (a modular monolith: the
+Bangla portal, the English portal, the admin panel, images and the AI desk's
+endpoints) and the e-paper, already a service of its own (`epaper/`: its own
+module, image and container, viewer and nightly builder together), with one
+Postgres database and n8n as the scheduler. This document proposes how to
+split the rest into services, which part of today's code each service would
+come from, the order to do it in, and what it costs to run.
 
 ## 1. The whole picture
 
@@ -122,11 +124,10 @@ Keep the current server running and move one part out at a time.
 1. **Easy parts:** ai-gateway; media-service with object storage. Both are separate packages today.
 2. **Pipeline:** add the event bus; run feed-ingestor, agent-desk and english-desk as workers; give article-service an API.
 3. **Web:** bangla-web, english-web and admin-web read from article-service, with a Redis cache.
-4. **The rest:** epaper-builder and epaper-web; search-service; auth-service; the gateway and monitoring.
+4. **The rest:** epaper-builder and epaper-web (the e-paper already runs on its own; these would split its viewer from its nightly builder); search-service; auth-service; the gateway and monitoring.
 
-Before step 2, the English module should get the same handler → usecase →
-repository layers as the Bangla code; today its handlers query the database
-directly.
+The English module already has the same handler → usecase → repository
+layers as the Bangla code (english/backend).
 
 ## 5. Running it
 
