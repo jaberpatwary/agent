@@ -89,6 +89,12 @@ func (h *PublicHandler) Home(c *gin.Context) {
 	// says so, with the way to add it; every other list holds only the
 	// chosen categories' stories.
 	t := topicsOf(c)
+	// A first visit to the front page asks for the categories first (as
+	// /start does, the choices made on the English portal kept).
+	if c.Request.URL.Path == "/" && category == "" && page == 1 && asksFirst(c, t) {
+		h.startPage(c)
+		return
+	}
 	if category != "" && !t.Shows(category) {
 		c.HTML(http.StatusOK, "index.html", h.withTopics(c, t, gin.H{
 			"NotChosen": true, "Category": category, "HeaderNews": h.headerNews(t), "Page": 1,

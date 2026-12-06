@@ -95,6 +95,34 @@ func TestStartOver(t *testing.T) {
 	}
 }
 
+// The front page asks for the categories first on a first visit only: not
+// with a choice, nor once the question is answered, nor with ?skip=1.
+func TestFrontPageAsksFirst(t *testing.T) {
+	for _, c := range []struct {
+		target, cookies string
+		asks            bool
+	}{
+		{"/", "", true},
+		{"/", "ds_topics=sports", false},
+		{"/", "ds_topics_asked=1", false},
+		{"/?skip=1", "", false},
+		{"/", "ds_topics_en=sports", true},
+	} {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest("GET", "http://localhost:8082"+c.target, nil)
+		if c.cookies != "" {
+			ctx.Request.Header.Set("Cookie", c.cookies)
+		}
+		if got := asksFirst(ctx, topicsOf(ctx)); got != c.asks {
+			t.Errorf("%s with %q: asks %v", c.target, c.cookies, got)
+		}
+	}
+	page := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}}})
+	if !strings.Contains(page, `href="/?skip=1"`) {
+		t.Errorf("the start page has no way to the front page without choosing")
+	}
+}
+
 // After saving, the reader goes back to a page of this site's own only.
 func TestLocalPath(t *testing.T) {
 	for in, want := range map[string]string{"/en/": "/en/", "/en/sports?page=2": "/en/sports?page=2", "": "/",

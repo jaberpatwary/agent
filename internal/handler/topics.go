@@ -177,6 +177,23 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 // reader goes there (its "English" link).
 func (h *PublicHandler) StartPage(c *gin.Context) {
 	clearTopics(c)
+	h.startPage(c)
+}
+
+// asksFirst tells whether the front page asks for the categories first: a
+// first visit (no choice, the question not answered). ?skip=1 shows the
+// front page whatever: a browser that keeps no cookies is not stuck.
+func asksFirst(c *gin.Context, t Topics) bool {
+	if t.Any() || c.Query("skip") != "" {
+		return false
+	}
+	_, err := c.Cookie(topicsAskedCookie)
+	return err != nil
+}
+
+// startPage asks for the categories, none checked; saving shows the front
+// page of those.
+func (h *PublicHandler) startPage(c *gin.Context) {
 	t := Topics{}
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,

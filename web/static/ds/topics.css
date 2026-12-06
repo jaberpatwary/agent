@@ -39,3 +39,5 @@ body.ds-topics-open { overflow: hidden; }
 .ds-topics-actions button.ds-topics-later:hover { border-color: #6b7280 !important; }
 
 .ds-topics-page { max-width: 760px; margin: 24px 0 48px; }
+.ds-topics-page p.ds-topics-skip { margin: 20px 0 0; font-size: 14px; }
+.ds-topics-skip a { color: #6b7280; text-decoration: underline; text-underline-offset: 3px; }
