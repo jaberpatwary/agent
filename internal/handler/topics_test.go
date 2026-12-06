@@ -70,6 +70,31 @@ func TestTopicsInMenu(t *testing.T) {
 	}
 }
 
+// /start forgets the choices on both portals and asks for the categories
+// first, then shows the front page.
+func TestStartOver(t *testing.T) {
+	w := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(w)
+	ctx.Request = httptest.NewRequest("GET", "http://localhost:8082/start", nil)
+	clearTopics(ctx)
+	got := strings.Join(w.Header()["Set-Cookie"], " | ")
+	for _, name := range []string{"ds_topics=;", "ds_topics_asked=;", "ds_topics_en=;", "ds_topics_en_asked=;"} {
+		if !strings.Contains(got, name) || strings.Count(got, "Max-Age=0") != 4 {
+			t.Errorf("not cleared: %s in %s", name, got)
+		}
+	}
+	page := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "Topics": Topics{},
+		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}}})
+	for _, want := range []string{"কোন বিষয়ের খবর দেখতে চান?", `name="next" value="/"`, `value="sports"`, "English-এ গেলে"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the start page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, `value="sports" checked`) {
+		t.Errorf("the start page checks a category")
+	}
+}
+
 // After saving, the reader goes back to a page of this site's own only.
 func TestLocalPath(t *testing.T) {
 	for in, want := range map[string]string{"/en/": "/en/", "/en/sports?page=2": "/en/sports?page=2", "": "/",

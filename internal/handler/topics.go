@@ -22,8 +22,8 @@ import (
 // was.
 
 const (
-	topicsCookie      = domain.TopicsCookie // the chosen categories, comma-separated (the English portal reads it too)
-	topicsAskedCookie = "ds_topics_asked"   // the first visit's question answered or put aside
+	topicsCookie      = domain.TopicsCookie      // the chosen categories, comma-separated (the English portal reads it too)
+	topicsAskedCookie = domain.TopicsAskedCookie // the first visit's question answered or put aside
 	topicsMaxAge      = 365 * 24 * 60 * 60
 )
 
@@ -169,6 +169,33 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 		"Category":     "__topics",
 		"Next":         next,
 	})
+}
+
+// StartPage starts a reader over (GET /start): the categories first, then
+// the portal. The choices made before, here and on the English portal, are
+// cleared, so the English portal asks for its sections again when the
+// reader goes there (its "English" link).
+func (h *PublicHandler) StartPage(c *gin.Context) {
+	clearTopics(c)
+	t := Topics{}
+	c.HTML(http.StatusOK, "topics.html", gin.H{
+		"Topics":       t,
+		"TopicOptions": h.topicOptions(t, ""),
+		"HeaderNews":   h.headerNews(t),
+		"Category":     "__topics",
+		"Next":         "/",
+		"Start":        true,
+	})
+}
+
+// clearTopics forgets a reader's choices, on both portals, and their
+// answers to the first visit's questions.
+func clearTopics(c *gin.Context) {
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	for _, name := range []string{topicsCookie, topicsAskedCookie, domain.TopicsEnCookie, domain.TopicsEnAskedCookie} {
+		c.SetCookie(name, "", -1, "/", "", secure, name == topicsCookie || name == domain.TopicsEnCookie)
+	}
 }
 
 // SaveTopics keeps a reader's choice (POST /topics): the categories checked

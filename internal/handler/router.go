@@ -334,6 +334,7 @@ func NewRouter(
 	r.GET("/saved", publicH.Saved)
 	r.GET("/topics", publicH.TopicsPage) // the reader's choice of categories (topics.go)
 	r.POST("/topics", publicH.SaveTopics)
+	r.GET("/start", publicH.StartPage) // the categories first, then the portal: a reader starts over
 	// PWA: the service worker must be served from the site root so its scope covers every page.
 	r.GET("/sw.js", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-cache")

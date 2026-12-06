@@ -172,8 +172,8 @@ func (sc scope) names() string {
 // sections); /en/topics changes it. It holds here before the Bangla one;
 // "all" shows every story here, whatever was chosen there.
 const (
-	enTopicsCookie      = "ds_topics_en"       // the chosen sections, comma-separated, or "all"
-	enTopicsAskedCookie = "ds_topics_en_asked" // the first visit's question answered or put aside
+	enTopicsCookie      = domain.TopicsEnCookie      // the chosen sections, comma-separated, or "all"
+	enTopicsAskedCookie = domain.TopicsEnAskedCookie // the first visit's question answered or put aside
 	enTopicsAll         = "all"
 	enTopicsMaxAge      = 365 * 24 * 60 * 60
 )

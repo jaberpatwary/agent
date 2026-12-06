@@ -8,6 +8,15 @@ import "strings"
 // both show only the chosen categories' stories.
 const TopicsCookie = "ds_topics"
 
+// The other cookies of a reader's choice: the first visit's question
+// answered or put aside, on each portal, and the English portal's own
+// choice of its sections ("all": every story there).
+const (
+	TopicsAskedCookie   = "ds_topics_asked"
+	TopicsEnCookie      = "ds_topics_en"
+	TopicsEnAskedCookie = "ds_topics_en_asked"
+)
+
 // TopicOrder is every category a reader may choose, in the Bangla menu's
 // order.
 var TopicOrder = []string{"bangladesh", "international", "opinion", "sports", "business", "entertainment",

@@ -14,9 +14,13 @@
     <div class="news-section section-spacer mt-5">
       <div class="row">
         <div class="column small-12">
-          <div class="section-title-wrapper"><h1 class="section-title">পছন্দের বিষয়</h1></div>
+          <div class="section-title-wrapper"><h1 class="section-title">{{ if .Start }}কোন বিষয়ের খবর দেখতে চান?{{ else }}পছন্দের বিষয়{{ end }}</h1></div>
           <div class="ds-topics-page">
+            {{ if .Start }}
+            <p>প্রথমে বিষয় বাছুন: পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে। পরে English-এ গেলে সেখানেও বিষয় বাছতে বলা হবে। পছন্দ থাকবে এই ব্রাউজারে; লগইন লাগবে না।</p>
+            {{ else }}
             <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে — প্রথম পাতা, সর্বশেষ, সর্বাধিক পঠিত, খোঁজ, সব জায়গায়; ইংরেজি পোর্টালেও (English)। কোনো বিষয় না বাছলে সব খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে; লগইন লাগবে না।</p>
+            {{ end }}
             {{ with .TopicOptions }}
             <form method="post" action="/topics">
               {{ with $.Next }}<input type="hidden" name="next" value="{{ . }}">{{ end }}
