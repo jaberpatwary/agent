@@ -1,0 +1,249 @@
+package handler
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"bangla-news-aggregator/internal/domain"
+)
+
+// A reader's choice of categories ("পছন্দের বিষয়"), kept in their own
+// browser (a cookie: no sign-in). With one, every list the portal shows —
+// the front page, সর্বশেষ, the most read, search and its suggestions, the
+// masthead's newest, an article page's related and latest stories — holds
+// only stories of those categories, and the menu only those categories. A
+// story opened by its own link is shown still (the reader asked for it); a
+// category page outside the choice says so. With none, the portal is as it
+// was.
+
+const (
+	topicsCookie      = "ds_topics"       // the chosen categories, comma-separated
+	topicsAskedCookie = "ds_topics_asked" // the first visit's question answered or put aside
+	topicsMaxAge      = 365 * 24 * 60 * 60
+)
+
+// topicOrder is every category a reader may choose, in the menu's order.
+var topicOrder = []string{"bangladesh", "international", "opinion", "sports", "business", "entertainment",
+	"lifestyle", "technology", "literature", "education", "environment", "explainer", "analysis"}
+
+// Topics is a reader's choice of categories; none is every category.
+type Topics struct {
+	Keys []string // in topicOrder
+}
+
+// parseTopics reads a choice: known categories only, each once, in
+// topicOrder.
+func parseTopics(raw string) Topics {
+	want := map[string]bool{}
+	for _, k := range strings.Split(raw, ",") {
+		want[strings.TrimSpace(k)] = true
+	}
+	var t Topics
+	for _, k := range topicOrder {
+		if want[k] {
+			t.Keys = append(t.Keys, k)
+		}
+	}
+	return t
+}
+
+// topicsOf is the choice the request's browser keeps.
+func topicsOf(c *gin.Context) Topics {
+	raw, err := c.Cookie(topicsCookie)
+	if err != nil {
+		return Topics{}
+	}
+	return parseTopics(raw)
+}
+
+// Any tells whether the reader chose at all.
+func (t Topics) Any() bool { return len(t.Keys) > 0 }
+
+// Shows tells whether stories of a category are shown.
+func (t Topics) Shows(cat string) bool {
+	if len(t.Keys) == 0 {
+		return true
+	}
+	for _, k := range t.Keys {
+		if k == cat {
+			return true
+		}
+	}
+	return false
+}
+
+// Filter is the choice as the lists take it: "" for every category.
+func (t Topics) Filter() string { return strings.Join(t.Keys, ",") }
+
+// only keeps the stories of the chosen categories.
+func (t Topics) only(list []domain.Article) []domain.Article {
+	if !t.Any() {
+		return list
+	}
+	out := make([]domain.Article, 0, len(list))
+	for _, a := range list {
+		if t.Shows(a.Category) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// shows is Topics.Shows for the templates: a page that passes no choice
+// shows every category.
+func shows(t any, cat string) bool {
+	if tt, ok := t.(Topics); ok {
+		return tt.Shows(cat)
+	}
+	return true
+}
+
+// topicNames are the chosen categories' names, for the masthead's line ("" for none).
+func topicNames(t any) string {
+	tt, ok := t.(Topics)
+	if !ok {
+		return ""
+	}
+	names := make([]string, len(tt.Keys))
+	for i, k := range tt.Keys {
+		names[i] = categoryLabel(k)
+	}
+	return strings.Join(names, ", ")
+}
+
+// TopicOption is a category the reader may choose.
+type TopicOption struct {
+	Key, Label string
+	Stories    int64
+	Chosen     bool
+}
+
+// topicOptions are the categories a reader may choose: those with published
+// stories (a chosen one stays, should it have none now), in topicOrder. The
+// counts are read again every ten minutes.
+func (h *PublicHandler) topicOptions(t Topics, want string) []TopicOption {
+	h.topicMu.Lock()
+	if h.topicCounts == nil || time.Since(h.topicAt) > 10*time.Minute {
+		counts := map[string]int64{}
+		for _, k := range topicOrder {
+			if _, n, err := h.articleUC.List(1, 1, k, "published"); err == nil {
+				counts[k] = n
+			}
+		}
+		h.topicCounts, h.topicAt = counts, time.Now()
+	}
+	counts := h.topicCounts
+	h.topicMu.Unlock()
+	var out []TopicOption
+	for _, k := range topicOrder {
+		chosen := (t.Any() && t.Shows(k)) || k == want
+		if counts[k] > 0 || chosen {
+			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k], Chosen: chosen})
+		}
+	}
+	return out
+}
+
+// withTopics gives a page the reader's choice (the menu and the line under
+// it show it) and, on a first visit, the question which categories they
+// want.
+func (h *PublicHandler) withTopics(c *gin.Context, t Topics, data gin.H) gin.H {
+	data["Topics"] = t
+	if !t.Any() {
+		if _, err := c.Cookie(topicsAskedCookie); err != nil {
+			data["AskTopics"] = true
+			data["TopicOptions"] = h.topicOptions(t, "")
+		}
+	}
+	return data
+}
+
+// TopicsPage is where a reader chooses their categories (GET /topics;
+// ?add= checks one more: a category page outside the choice links here).
+func (h *PublicHandler) TopicsPage(c *gin.Context) {
+	t := topicsOf(c)
+	want := ""
+	if k := c.Query("add"); parseTopics(k).Any() {
+		want = k
+	}
+	c.HTML(http.StatusOK, "topics.html", gin.H{
+		"Topics":       t,
+		"TopicOptions": h.topicOptions(t, want),
+		"HeaderNews":   h.headerNews(t),
+		"Category":     "__topics",
+	})
+}
+
+// SaveTopics keeps a reader's choice (POST /topics): the categories checked
+// ("cat", any number), or, with "all" or none checked, every category. A
+// form of another site's may not change it.
+func (h *PublicHandler) SaveTopics(c *gin.Context) {
+	if !fromThisSite(c) {
+		c.String(http.StatusForbidden, "forbidden")
+		return
+	}
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	t := parseTopics(strings.Join(c.PostFormArray("cat"), ","))
+	if c.PostForm("all") != "" || !t.Any() {
+		c.SetCookie(topicsCookie, "", -1, "/", "", secure, true)
+	} else {
+		c.SetCookie(topicsCookie, t.Filter(), topicsMaxAge, "/", "", secure, true)
+	}
+	c.SetCookie(topicsAskedCookie, "1", topicsMaxAge, "/", "", secure, false)
+	c.Redirect(http.StatusSeeOther, "/")
+}
+
+// fromThisSite tells whether a form was sent from this site's own pages:
+// the browser's Origin, else its Referer, names this host. (A browser that
+// sends neither may: a reader's choice of categories is no harm to change.)
+func fromThisSite(c *gin.Context) bool {
+	from := c.GetHeader("Origin")
+	if from == "" || from == "null" {
+		from = c.GetHeader("Referer")
+	}
+	if from == "" {
+		return true
+	}
+	u, err := url.Parse(from)
+	return err == nil && u.Host == c.Request.Host
+}
+
+// without drops from list the stories shown already.
+func without(list, shown []domain.Article) []domain.Article {
+	seen := make(map[uuid.UUID]bool, len(shown))
+	for _, a := range shown {
+		seen[a.ID] = true
+	}
+	out := make([]domain.Article, 0, len(list))
+	for _, a := range list {
+		if !seen[a.ID] {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// fillUp is list with, up to n, the stories of more it lacks (not skip).
+func fillUp(list, more []domain.Article, skip uuid.UUID, n int) []domain.Article {
+	out := append([]domain.Article(nil), list...) // (list's array is left as it was)
+	have := map[uuid.UUID]bool{skip: true}
+	for _, a := range out {
+		have[a.ID] = true
+	}
+	for _, a := range more {
+		if len(out) >= n {
+			break
+		}
+		if !have[a.ID] {
+			have[a.ID] = true
+			out = append(out, a)
+		}
+	}
+	return out
+}

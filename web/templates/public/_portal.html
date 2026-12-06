@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/ds/swallow.css?v=1">
   <link rel="stylesheet" href="/static/ds/logo.css?v=1">
   <link rel="stylesheet" href="/static/ds/extra.css?v=13">
+  <link rel="stylesheet" href="/static/ds/topics.css?v=3">
   <script>
     /* A reload opens the page at its top; Back returns to where the reader was. */
     (function () {
@@ -35,18 +36,23 @@
 {{ end }}
 
 {{ define "nav_items" }}
+{{/* Only the reader's chosen categories, if they chose (topics.go). */}}
 {{ $cat := "" }}{{ with .Category }}{{ $cat = . }}{{ end }}
-<li><a href="/?category=bangladesh" {{ if eq $cat "bangladesh" }}class="is-active"{{ end }}>বাংলাদেশ</a></li>
-<li><a href="/?category=international" {{ if eq $cat "international" }}class="is-active"{{ end }}>আন্তর্জাতিক</a></li>
-<li><a href="/?category=opinion" {{ if eq $cat "opinion" }}class="is-active"{{ end }}>মতামত</a></li>
-<li><a href="/?category=sports" {{ if eq $cat "sports" }}class="is-active"{{ end }}>খেলা</a></li>
-<li><a href="/?category=business" {{ if eq $cat "business" }}class="is-active"{{ end }}>বাণিজ্য</a></li>
-<li><a href="/?category=entertainment" {{ if eq $cat "entertainment" }}class="is-active"{{ end }}>বিনোদন</a></li>
-<li><a href="/?category=lifestyle" {{ if eq $cat "lifestyle" }}class="is-active"{{ end }}>জীবনযাপন</a></li>
-<li><a href="/?category=technology" {{ if eq $cat "technology" }}class="is-active"{{ end }}>প্রযুক্তি ও স্টার্টআপ</a></li>
-{{ if .Mega }}<li><a href="/?category=literature">সাহিত্য</a></li>{{ end }}
-<li><a href="/?category=explainer" {{ if eq $cat "explainer" }}class="is-active"{{ end }}>এক্সপ্লেইনার</a></li>
-<li><a href="/?category=analysis" {{ if eq $cat "analysis" }}class="is-active"{{ end }}>বিশ্লেষণ</a></li>
+{{ if shows .Topics "bangladesh" }}<li><a href="/?category=bangladesh" {{ if eq $cat "bangladesh" }}class="is-active"{{ end }}>বাংলাদেশ</a></li>{{ end }}
+{{ if shows .Topics "international" }}<li><a href="/?category=international" {{ if eq $cat "international" }}class="is-active"{{ end }}>আন্তর্জাতিক</a></li>{{ end }}
+{{ if shows .Topics "opinion" }}<li><a href="/?category=opinion" {{ if eq $cat "opinion" }}class="is-active"{{ end }}>মতামত</a></li>{{ end }}
+{{ if shows .Topics "sports" }}<li><a href="/?category=sports" {{ if eq $cat "sports" }}class="is-active"{{ end }}>খেলা</a></li>{{ end }}
+{{ if shows .Topics "business" }}<li><a href="/?category=business" {{ if eq $cat "business" }}class="is-active"{{ end }}>বাণিজ্য</a></li>{{ end }}
+{{ if shows .Topics "entertainment" }}<li><a href="/?category=entertainment" {{ if eq $cat "entertainment" }}class="is-active"{{ end }}>বিনোদন</a></li>{{ end }}
+{{ if shows .Topics "lifestyle" }}<li><a href="/?category=lifestyle" {{ if eq $cat "lifestyle" }}class="is-active"{{ end }}>জীবনযাপন</a></li>{{ end }}
+{{ if shows .Topics "technology" }}<li><a href="/?category=technology" {{ if eq $cat "technology" }}class="is-active"{{ end }}>প্রযুক্তি ও স্টার্টআপ</a></li>{{ end }}
+{{ if or .Mega (topicNames .Topics) }}{{ if shows .Topics "literature" }}<li><a href="/?category=literature" {{ if eq $cat "literature" }}class="is-active"{{ end }}>সাহিত্য</a></li>{{ end }}{{ end }}
+{{ if topicNames .Topics }}
+{{ if shows .Topics "education" }}<li><a href="/?category=education" {{ if eq $cat "education" }}class="is-active"{{ end }}>শিক্ষা</a></li>{{ end }}
+{{ if shows .Topics "environment" }}<li><a href="/?category=environment" {{ if eq $cat "environment" }}class="is-active"{{ end }}>পরিবেশ</a></li>{{ end }}
+{{ end }}
+{{ if shows .Topics "explainer" }}<li><a href="/?category=explainer" {{ if eq $cat "explainer" }}class="is-active"{{ end }}>এক্সপ্লেইনার</a></li>{{ end }}
+{{ if shows .Topics "analysis" }}<li><a href="/?category=analysis" {{ if eq $cat "analysis" }}class="is-active"{{ end }}>বিশ্লেষণ</a></li>{{ end }}
 {{ end }}
 
 {{ define "search_form" }}
@@ -113,6 +119,7 @@
         <div class="right-header small-hide gap-[10px]">
           <div class="header-nav">
             <ul class="!gap-0">
+              <li class="!gap-0"><a href="/topics" class="ds-topics-link">পছন্দের বিষয়</a></li>
               <li class="!gap-0"><a href="/en/">English</a></li>
               <li class="!gap-0"><a href="/latest">সর্বশেষ</a></li>
             </ul>
@@ -128,6 +135,21 @@
   </div>
 </div>
 
+{{/* The reader's choice of categories, under the menu on every page (topics.go). */}}
+{{ with topicNames .Topics }}
+<div class="ds-topics-bar" role="note">
+  <div class="row"><div class="column">
+    <div class="ds-topics-bar-in">
+      <span>আপনার পছন্দের বিষয়: <b>{{ . }}</b> — শুধু এসব বিষয়ের খবর দেখানো হচ্ছে।</span>
+      <span class="ds-topics-bar-act">
+        <a href="/topics">পছন্দ বদলান</a>
+        <form method="post" action="/topics"><button type="submit" name="all" value="1">সব খবর দেখুন</button></form>
+      </span>
+    </div>
+  </div></div>
+</div>
+{{ end }}
+
 <div class="bg-white fixed inset-x-0 top-[73px] lg:top-[51px] h-[calc(100%-73px)] lg:h-[calc(100vh-51px)] z-[20] pt-[40px] pb-[20px] overflow-y-auto main-nav-wrapper">
   <div class="row h-full">
     <div class="column small h-full flex flex-col gap-[33px]">
@@ -135,13 +157,14 @@
         <div class="text-center uppercase font-inter text-gray_6 text-[12px] leading-none font-semibold">{{ dsToday }}</div>
         <div class="header-nav font-inter font-semibold">
           <ul class="!gap-0 justify-center">
+            <li class="!gap-0"><a href="/topics">পছন্দের বিষয়</a></li>
             <li class="!gap-0"><a href="/epaper">E-paper</a></li>
             <li class="!gap-0"><a href="/latest">Today’s News</a></li>
           </ul>
         </div>
       </div>
       <div class="mega-menu-wrapper flex-1">
-        <ul>{{ template "nav_items" (dict "Category" .Category "Mega" true) }}</ul>
+        <ul>{{ template "nav_items" (dict "Category" .Category "Mega" true "Topics" .Topics) }}</ul>
       </div>
       {{ template "footer_bottom" }}
     </div>
@@ -169,7 +192,33 @@
 </div>
 {{ end }}
 
+{{/* The categories to choose from, checked as the reader chose them (topics.go). */}}
+{{ define "topics_checks" }}
+<div class="ds-topics-grid">
+  {{ range . }}<label class="ds-topic"><input type="checkbox" name="cat" value="{{ .Key }}"{{ if .Chosen }} checked{{ end }}><span>{{ .Label }}</span><small>{{ banglaDigits (printf "%d" .Stories) }}টি খবর</small></label>
+  {{ end }}
+</div>
+{{ end }}
+
+{{/* A first visit asks which categories the reader wants; "পরে" puts the question aside for a month. */}}
+{{ define "topics_ask" }}{{ if .AskTopics }}{{ with .TopicOptions }}
+<div class="ds-topics-ask" data-topics-ask hidden>
+  <div class="ds-topics-box" role="dialog" aria-modal="true" aria-labelledby="ds-topics-q">
+    <h2 id="ds-topics-q">কোন বিষয়ের খবর দেখতে চান?</h2>
+    <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে, যেকোনো সময় বদলানো যাবে।</p>
+    <form method="post" action="/topics">
+      {{ template "topics_checks" . }}
+      <div class="ds-topics-actions">
+        <button type="submit" class="ds-topics-save">সংরক্ষণ করুন</button>
+        <button type="button" class="ds-topics-later" data-topics-later>পরে</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}{{ end }}{{ end }}
+
 {{ define "portal_footer" }}
+{{ template "topics_ask" . }}
 <div class="ds-toast" data-toast role="status" aria-live="polite"></div>
 <footer role="contentinfo" class="site-footer">
   <div class="row">
@@ -389,6 +438,23 @@
     DS.toast(on ? 'খবরটি সংরক্ষণ করা হয়েছে' : 'সংরক্ষিত তালিকা থেকে সরানো হয়েছে');
   });
   DS.syncSaved();
+
+  /* A first visit's question: which categories (topics.go). "পরে", a click
+     beside it or Esc puts it aside for a month. */
+  (function () {
+    var ask = document.querySelector('[data-topics-ask]');
+    if (!ask) return;
+    function close() {
+      document.cookie = 'ds_topics_asked=1; max-age=2592000; path=/; SameSite=Lax';
+      ask.hidden = true;
+      document.body.classList.remove('ds-topics-open');
+    }
+    setTimeout(function () { ask.hidden = false; document.body.classList.add('ds-topics-open'); }, 800);
+    var later = ask.querySelector('[data-topics-later]');
+    if (later) later.addEventListener('click', close);
+    ask.addEventListener('click', function (e) { if (e.target === ask) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !ask.hidden) close(); });
+  })();
 
   /* Installable app (PWA). */
   if ('serviceWorker' in navigator) {

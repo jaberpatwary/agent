@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="bn" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>পছন্দের বিষয় | দ্য ডেইলি স্টার বাংলা</title>
+  <meta name="robots" content="noindex">
+  {{ template "portal_assets" . }}
+</head>
+<body class="path-taxonomy">
+<div class="page-wrapper">
+  {{ template "portal_header" . }}
+  <main role="main" class="main" id="main-content">
+    <div class="news-section section-spacer mt-5">
+      <div class="row">
+        <div class="column small-12">
+          <div class="section-title-wrapper"><h1 class="section-title">পছন্দের বিষয়</h1></div>
+          <div class="ds-topics-page">
+            <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে — প্রথম পাতা, সর্বশেষ, সর্বাধিক পঠিত, খোঁজ, সব জায়গায়। কোনো বিষয় না বাছলে সব খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে; লগইন লাগবে না।</p>
+            {{ with .TopicOptions }}
+            <form method="post" action="/topics">
+              {{ template "topics_checks" . }}
+              <div class="ds-topics-actions">
+                <button type="submit" class="ds-topics-save">সংরক্ষণ করুন</button>
+                <button type="submit" name="all" value="1" class="ds-topics-later">সব খবর দেখুন</button>
+              </div>
+            </form>
+            {{ else }}
+            <p class="ds-empty">এখনো কোনো খবর নেই। <a href="/">প্রথম পাতায় ফিরে যান</a></p>
+            {{ end }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  {{ template "portal_footer" . }}
+</div>
+  {{ template "portal_scripts" . }}
+</body>
+</html>

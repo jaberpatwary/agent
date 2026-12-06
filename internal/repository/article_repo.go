@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,20 @@ import (
 
 var ErrDuplicateArticle = errors.New("duplicate article")
 
+// byCategory narrows q to a category; category may name several, joined by
+// commas ("sports,business": a reader's choice of categories). Empty is
+// every category.
+func byCategory(q *gorm.DB, column, category string) *gorm.DB {
+	switch {
+	case category == "":
+		return q
+	case strings.Contains(category, ","):
+		return q.Where(column+" IN ?", strings.Split(category, ","))
+	default:
+		return q.Where(column+" = ?", category)
+	}
+}
+
 // ArticleRepository defines persistence operations for articles.
 type ArticleRepository interface {
 	Create(a *domain.Article) error
@@ -20,6 +35,7 @@ type ArticleRepository interface {
 	FilterUnseenSourceURLs(urls []string) ([]string, error)
 	ExistsByTitleAndDate(title string, publishedAt time.Time) (bool, error)
 	GetByID(id uuid.UUID) (*domain.Article, error)
+	// List, Search and MostRead take a category, or several joined by commas.
 	List(limit, offset int, category, status string) ([]domain.Article, int64, error)
 	Search(limit, offset int, query, category, status string) ([]domain.Article, int64, error)
 	Delete(id uuid.UUID) error
@@ -103,10 +119,7 @@ func (r *articleRepository) List(limit, offset int, category, status string) ([]
 	var articles []domain.Article
 	var total int64
 
-	q := r.db.Model(&domain.Article{})
-	if category != "" {
-		q = q.Where("category = ?", category)
-	}
+	q := byCategory(r.db.Model(&domain.Article{}), "category", category)
 	if status != "" {
 		q = q.Where("status = ?", status)
 	}
@@ -128,9 +141,7 @@ func (r *articleRepository) Search(limit, offset int, query, category, status st
 	q := r.db.Model(&domain.Article{}).Where(
 		"(title ILIKE ? OR summary ILIKE ? OR content ILIKE ?)", pattern, pattern, pattern,
 	)
-	if category != "" {
-		q = q.Where("category = ?", category)
-	}
+	q = byCategory(q, "category", category)
 	if status != "" {
 		q = q.Where("status = ?", status)
 	}
@@ -223,10 +234,7 @@ func (r *articleRepository) IncrementViews(id uuid.UUID) error {
 // MostRead returns the most viewed published articles published since the given time.
 func (r *articleRepository) MostRead(category string, since time.Time, limit int) ([]domain.Article, error) {
 	var out []domain.Article
-	q := r.db.Where("status = ? AND published_at >= ? AND views > 0", "published", since)
-	if category != "" {
-		q = q.Where("category = ?", category)
-	}
+	q := byCategory(r.db.Where("status = ? AND published_at >= ? AND views > 0", "published", since), "category", category)
 	err := q.Order("views DESC, published_at DESC").Limit(limit).Find(&out).Error
 	return out, err
 }

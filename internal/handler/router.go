@@ -279,6 +279,8 @@ func templateFuncs() template.FuncMap {
 		"highlight":          highlight,
 		"pageNumbers":        pageNumbers,
 		"iso":                func(t time.Time) string { return inDhaka(t).Format(time.RFC3339) },
+		"shows":              shows,
+		"topicNames":         topicNames,
 	}
 }
 
@@ -330,6 +332,8 @@ func NewRouter(
 	r.GET("/robots.txt", publicH.Robots)
 	r.GET("/api/suggest", publicH.Suggest)
 	r.GET("/saved", publicH.Saved)
+	r.GET("/topics", publicH.TopicsPage) // the reader's choice of categories (topics.go)
+	r.POST("/topics", publicH.SaveTopics)
 	// PWA: the service worker must be served from the site root so its scope covers every page.
 	r.GET("/sw.js", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-cache")

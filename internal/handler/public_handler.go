@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +27,12 @@ type PublicHandler struct {
 	popular   repository.PopularRepository // optional; the source outlets' most-read lists
 	baseURL   string                       // may be empty if PUBLIC_BASE_URL isn't configured; callers fall back to relative URLs
 	photoOK   func(string) bool            // optional: false when a story's cached photo is gone
+
+	// The categories' published stories, counted for the readers' choice
+	// of categories (topics.go).
+	topicMu     sync.Mutex
+	topicAt     time.Time
+	topicCounts map[string]int64
 }
 
 func NewPublicHandler(articleUC usecase.ArticleUsecase, baseURL string) *PublicHandler {
@@ -78,13 +85,28 @@ func (h *PublicHandler) Home(c *gin.Context) {
 		return
 	}
 
+	// The reader's choice of categories (topics.go): a category outside it
+	// says so, with the way to add it; every other list holds only the
+	// chosen categories' stories.
+	t := topicsOf(c)
+	if category != "" && !t.Shows(category) {
+		c.HTML(http.StatusOK, "index.html", h.withTopics(c, t, gin.H{
+			"NotChosen": true, "Category": category, "HeaderNews": h.headerNews(t), "Page": 1,
+		}))
+		return
+	}
+	listCat := category
+	if listCat == "" {
+		listCat = t.Filter()
+	}
+
 	var articles []domain.Article
 	var total int64
 	var err error
 	if query != "" {
-		articles, total, err = h.articleUC.Search(page, 20, query, category, "published")
+		articles, total, err = h.articleUC.Search(page, 20, query, listCat, "published")
 	} else {
-		articles, total, err = h.articleUC.List(page, 20, category, "published")
+		articles, total, err = h.articleUC.List(page, 20, listCat, "published")
 	}
 	articles = h.withPhotos(articles, 0)
 	if err != nil {
@@ -95,16 +117,29 @@ func (h *PublicHandler) Home(c *gin.Context) {
 	front := page == 1 && category == "" && query == "" && !latest
 	cats := map[string][]domain.Article{}
 	if front {
+		// (With a choice of a few categories, the top of the page holds most
+		// of their newest stories: their blocks take those it does not.)
+		lead := part(articles, 0, 17)
 		for _, key := range homeCategories {
+			if !t.Shows(key) {
+				continue
+			}
 			if list, _, err := h.articleUC.List(1, 14, key, "published"); err == nil {
-				cats[key] = h.withPhotos(list, 0)
+				list = h.withPhotos(list, 0)
+				if t.Any() {
+					list = without(list, lead)
+				}
+				cats[key] = list
 			}
 		}
 		// সংস্কৃতি and বিশ্লেষণ are thin in the outlets' feeds; like The Daily
 		// Star's own সংস্কৃতি (arts, music, film), they take the stories the front page
 		// has not shown yet: বিনোদন beyond its column, মতামত beyond its box.
-		cats["literature"] = topUp(cats["literature"], part(cats["entertainment"], 5, 14), 12)
-		cats["analysis"] = topUp(cats["analysis"], part(cats["opinion"], 2, 14), 5)
+		// (Not for a reader's choice: those are other categories' stories.)
+		if !t.Any() {
+			cats["literature"] = topUp(cats["literature"], part(cats["entertainment"], 5, 14), 12)
+			cats["analysis"] = topUp(cats["analysis"], part(cats["opinion"], 2, 14), 5)
+		}
 	}
 	// A section page, as on The Daily Star: its sub-section blocks on the
 	// first page, then the stories they did not show as a list, 20 a page.
@@ -121,13 +156,13 @@ func (h *PublicHandler) Home(c *gin.Context) {
 			blocks = nil
 		}
 	}
-	mostRead := h.mostRead(category, 5)
+	mostRead := h.mostRead(listCat, 5)
 	var videos []MultimediaItem
-	if front {
+	if front && !t.Any() { // (the videos have no category: not for a reader's choice)
 		videos = multimedia.get()
 	}
 
-	c.HTML(http.StatusOK, "index.html", gin.H{
+	c.HTML(http.StatusOK, "index.html", h.withTopics(c, t, gin.H{
 		"Front":        front,
 		"Multimedia":   videos,
 		"Blocks":       blocks,
@@ -137,7 +172,7 @@ func (h *PublicHandler) Home(c *gin.Context) {
 		"Latest":       latest,
 		"Cat":          cats,
 		"MostRead":     mostRead,
-		"HeaderNews":   h.headerNews(),
+		"HeaderNews":   h.headerNews(t),
 		"Articles":     articles,
 		"Total":        total,
 		"Page":         page,
@@ -146,12 +181,13 @@ func (h *PublicHandler) Home(c *gin.Context) {
 		"HasMore":      int64(page*20) < total,
 		"CanonicalURL": h.absoluteURL("/"),
 		"BaseURL":      h.baseURL,
-	})
+	}))
 }
 
-// headerNews are the three newest stories shown in every page's masthead.
-func (h *PublicHandler) headerNews() []domain.Article {
-	list, _, err := h.articleUC.List(1, 8, "", "published")
+// headerNews are the three newest stories shown in every page's masthead
+// (of the reader's chosen categories, if they chose).
+func (h *PublicHandler) headerNews(t Topics) []domain.Article {
+	list, _, err := h.articleUC.List(1, 8, t.Filter(), "published")
 	if err != nil {
 		return nil
 	}
@@ -174,11 +210,27 @@ func (h *PublicHandler) ArticleDetail(c *gin.Context) {
 
 	h.articleUC.RecordView(article.ID)
 
-	related, err := h.articleUC.Related(article, 5)
+	// The story itself is shown whatever the reader's choice of categories;
+	// the stories around it are of the chosen categories (topics.go).
+	t := topicsOf(c)
+	limit := 5
+	if t.Any() {
+		limit = 12
+	}
+	related, err := h.articleUC.Related(article, limit)
 	if err != nil {
 		// Related stories are a nice-to-have, not essential to the page —
 		// log and continue rather than failing the whole article view.
 		related = nil
+	}
+	if t.Any() {
+		related = t.only(related)
+		if len(related) < 5 {
+			if more, _, err := h.articleUC.List(1, 10, t.Filter(), "published"); err == nil {
+				related = fillUp(related, more, article.ID, 5)
+			}
+		}
+		related = part(related, 0, 5)
 	}
 
 	var tags []string
@@ -203,7 +255,7 @@ func (h *PublicHandler) ArticleDetail(c *gin.Context) {
 	}
 
 	var latest []domain.Article
-	if list, _, err := h.articleUC.List(1, 10, "", "published"); err == nil {
+	if list, _, err := h.articleUC.List(1, 10, t.Filter(), "published"); err == nil {
 		for _, a := range list {
 			if a.ID != article.ID && len(latest) < 5 {
 				latest = append(latest, a)
@@ -212,13 +264,13 @@ func (h *PublicHandler) ArticleDetail(c *gin.Context) {
 	}
 
 	canonicalURL := h.absoluteURL("/article/" + article.ID.String())
-	c.HTML(http.StatusOK, "article.html", gin.H{
+	c.HTML(http.StatusOK, "article.html", h.withTopics(c, t, gin.H{
 		"Article":      article,
 		"Category":     article.Category,
 		"Tags":         tags,
 		"Related":      related,
 		"Latest":       latest,
-		"HeaderNews":   h.headerNews(),
+		"HeaderNews":   h.headerNews(t),
 		"CanonicalURL": canonicalURL,
 		"BaseURL":      h.baseURL,
 		"JSONLD":       newsArticleJSONLD(article, canonicalURL),
@@ -226,7 +278,7 @@ func (h *PublicHandler) ArticleDetail(c *gin.Context) {
 		"BodyTail":     tail,
 		"MoreRead":     more,
 		"Popular":      popular,
-	})
+	}))
 }
 
 // newsArticleJSONLD builds the schema.org NewsArticle structured-data block
@@ -295,7 +347,7 @@ func (h *PublicHandler) Suggest(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"items": []any{}})
 		return
 	}
-	articles, _, err := h.articleUC.Search(1, 6, q, "", "published")
+	articles, _, err := h.articleUC.Search(1, 6, q, topicsOf(c).Filter(), "published")
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"items": []any{}})
 		return
@@ -318,7 +370,8 @@ func (h *PublicHandler) Suggest(c *gin.Context) {
 // Saved renders the reader's bookmarks page; the list itself lives in the
 // browser (localStorage) and is drawn client-side.
 func (h *PublicHandler) Saved(c *gin.Context) {
-	c.HTML(http.StatusOK, "saved.html", gin.H{"Category": "__saved", "HeaderNews": h.headerNews()})
+	t := topicsOf(c)
+	c.HTML(http.StatusOK, "saved.html", h.withTopics(c, t, gin.H{"Category": "__saved", "HeaderNews": h.headerNews(t)}))
 }
 
 // HealthCheck is a simple liveness probe for Render.com / uptime monitors.
@@ -459,6 +512,9 @@ func (h *PublicHandler) Robots(c *gin.Context) {
 func (h *PublicHandler) LatestCheck(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	category := c.Query("category")
+	if category == "" {
+		category = topicsOf(c).Filter() // (the front page of a reader's choice)
+	}
 	query := c.Query("q")
 	var articles []domain.Article
 	var total int64
@@ -526,11 +582,12 @@ func (h *PublicHandler) Search(c *gin.Context) {
 		page = 1
 	}
 	start := time.Now()
+	t := topicsOf(c)
 	var results []domain.Article
 	var total int64
 	if query != "" {
 		var err error
-		results, total, err = h.articleUC.Search(page, searchPageSize, query, "", "published")
+		results, total, err = h.articleUC.Search(page, searchPageSize, query, t.Filter(), "published")
 		if err != nil {
 			c.HTML(http.StatusInternalServerError, "error.html", gin.H{"message": "খোঁজা যায়নি"})
 			return
@@ -540,13 +597,13 @@ func (h *PublicHandler) Search(c *gin.Context) {
 	if pages > 10 {
 		pages = 10
 	}
-	c.HTML(http.StatusOK, "search.html", gin.H{
+	c.HTML(http.StatusOK, "search.html", h.withTopics(c, t, gin.H{
 		"Query":      query,
 		"Results":    results,
 		"Total":      total,
 		"Page":       page,
 		"Pages":      pages,
 		"Seconds":    time.Since(start).Seconds(),
-		"HeaderNews": h.headerNews(),
-	})
+		"HeaderNews": h.headerNews(t),
+	}))
 }

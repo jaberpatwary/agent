@@ -1,0 +1,41 @@
+/* The reader's choice of categories ("পছন্দের বিষয়", internal/handler/topics.go):
+   the line under the menu, the first visit's question and the page. */
+
+.ds-topics-link { color: #0a58a8 !important; }
+
+.ds-topics-bar { background: #f2f6fb; border-bottom: 1px solid #dfe7f1; font-size: 14px; line-height: 1.5; }
+.ds-topics-bar-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0; }
+.ds-topics-bar b { font-weight: 700; }
+.ds-topics-bar-act { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.ds-topics-bar-act a,
+.ds-topics-bar-act button { color: #0a58a8; font: inherit; font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ds-topics-bar-act form { display: inline; margin: 0; }
+
+.ds-topics-ask { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ds-topics-ask[hidden] { display: none; }
+body.ds-topics-open { overflow: hidden; }
+.ds-topics-box { background: #fff; width: 100%; max-width: 600px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 10px; padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+.ds-topics-box h2 { font-size: 22px; font-weight: 700; margin: 0 0 8px; }
+.ds-topics-box p,
+.ds-topics-page p { color: #4b5563; font-size: 15px; line-height: 1.6; margin: 0 0 16px; }
+
+.ds-topics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 20px; }
+@media (min-width: 640px) { .ds-topics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ds-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; border: 1px solid #d6dde6; border-radius: 8px; padding: 10px 12px; cursor: pointer; user-select: none; }
+.ds-topic:hover { border-color: #0a58a8; }
+.ds-topic:has(input:checked) { border-color: #0a58a8; background: #eef5fd; }
+.ds-topic input { width: 18px; height: 18px; accent-color: #0a58a8; flex: none; margin: 0; }
+.ds-topic span { font-weight: 600; font-size: 16px; flex: 1 1 0; min-width: 0; }
+.ds-topic small { flex-basis: 100%; padding-left: 28px; color: #6b7280; font-size: 12px; }
+
+/* (The theme styles every button as a small black pill: these win.) */
+.ds-topics-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ds-topics-actions button.ds-topics-save,
+.ds-topics-actions button.ds-topics-later { font-family: inherit !important; font-weight: 600 !important; font-size: 16px !important; line-height: 1.2 !important;
+  border-radius: 6px !important; padding: 11px 22px !important; height: auto !important; min-height: 0 !important; text-transform: none !important; letter-spacing: 0 !important; cursor: pointer; }
+.ds-topics-actions button.ds-topics-save { background: #0a58a8 !important; color: #fff !important; border: 1px solid #0a58a8 !important; }
+.ds-topics-actions button.ds-topics-save:hover { background: #084a8e !important; }
+.ds-topics-actions button.ds-topics-later { background: #fff !important; color: #1f2937 !important; border: 1px solid #c9d2dd !important; }
+.ds-topics-actions button.ds-topics-later:hover { border-color: #6b7280 !important; }
+
+.ds-topics-page { max-width: 760px; margin: 24px 0 48px; }

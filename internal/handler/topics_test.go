@@ -1,0 +1,114 @@
+package handler
+
+import (
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"bangla-news-aggregator/internal/domain"
+)
+
+// A reader's choice keeps known categories only, each once, in the menu's
+// order; the lists take it joined by commas.
+func TestParseTopics(t *testing.T) {
+	got := parseTopics("business, sports,unknown,sports,,bangladesh")
+	if want := "bangladesh,sports,business"; got.Filter() != want {
+		t.Fatalf("choice %q, want %q", got.Filter(), want)
+	}
+	if !got.Shows("sports") || got.Shows("opinion") || !got.Any() {
+		t.Errorf("Shows/Any wrong for %v", got.Keys)
+	}
+	none := parseTopics("")
+	if none.Any() || !none.Shows("opinion") || none.Filter() != "" {
+		t.Errorf("no choice must show every category")
+	}
+	list := append(testArticles("sports", 2), testArticles("opinion", 2)...)
+	if only := got.only(list); len(only) != 2 || only[0].Category != "sports" {
+		t.Errorf("only kept %d stories", len(only))
+	}
+	if len(none.only(list)) != 4 {
+		t.Errorf("no choice must keep every story")
+	}
+}
+
+// With a choice, the menu lists the chosen categories only, the line under
+// it names them, and no first-visit question is asked; without one the
+// menu is as it was.
+func TestTopicsInMenu(t *testing.T) {
+	chosen := render(t, "index.html", gin.H{"Front": true, "Topics": parseTopics("sports,education"),
+		"Cat": map[string][]domain.Article{"sports": testArticles("sports", 4)}, "Articles": testArticles("sports", 5), "Page": 1})
+	for _, want := range []string{`href="/?category=sports"`, `href="/?category=education"`, "ds-topics-bar", "খেলা, শিক্ষা", `action="/topics"`} {
+		if !strings.Contains(chosen, want) {
+			t.Errorf("page with a choice lacks %q", want)
+		}
+	}
+	for _, not := range []string{`href="/?category=bangladesh"`, `href="/?category=opinion"`, `class="ds-topics-ask"`} {
+		if strings.Contains(chosen, not) {
+			t.Errorf("page with a choice has %q", not)
+		}
+	}
+	plain := render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Articles": testArticles("bangladesh", 5), "Page": 1})
+	if !strings.Contains(plain, `href="/?category=bangladesh"`) || strings.Contains(plain, "ds-topics-bar") || strings.Contains(plain, `href="/?category=education"`) {
+		t.Errorf("page with no choice changed its menu")
+	}
+	asked := render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Articles": testArticles("bangladesh", 5), "Page": 1, "AskTopics": true,
+		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
+	for _, want := range []string{`class="ds-topics-ask"`, `name="cat" value="sports"`, "২২টি খবর", "data-topics-later"} {
+		if !strings.Contains(asked, want) {
+			t.Errorf("first visit lacks %q", want)
+		}
+	}
+	page := render(t, "topics.html", gin.H{"Topics": parseTopics("sports"), "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 3, Chosen: true}}})
+	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) {
+		t.Errorf("the choosing page lacks its form")
+	}
+	not := render(t, "index.html", gin.H{"NotChosen": true, "Category": "opinion", "Topics": parseTopics("sports"), "Page": 1})
+	if !strings.Contains(not, `/topics?add=opinion`) {
+		t.Errorf("a category outside the choice does not offer to add it")
+	}
+}
+
+// Only this site's own forms change the choice.
+func TestFromThisSite(t *testing.T) {
+	for _, c := range []struct {
+		origin, referer string
+		ok              bool
+	}{
+		{"http://localhost:8082", "", true},
+		{"https://evil.example", "", false},
+		{"null", "http://localhost:8082/topics", true},
+		{"", "https://evil.example/page", false},
+		{"", "", true},
+	} {
+		req := httptest.NewRequest("POST", "http://localhost:8082/topics", nil)
+		if c.origin != "" {
+			req.Header.Set("Origin", c.origin)
+		}
+		if c.referer != "" {
+			req.Header.Set("Referer", c.referer)
+		}
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = req
+		if got := fromThisSite(ctx); got != c.ok {
+			t.Errorf("origin %q referer %q: %v", c.origin, c.referer, got)
+		}
+	}
+}
+
+// A choice's blocks take the stories the top of the front page does not
+// show; an article's related stories are filled up without itself.
+func TestWithoutAndFillUp(t *testing.T) {
+	list := testArticles("sports", 5)
+	if got := without(list, list[:3]); len(got) != 2 || got[0].ID != list[3].ID {
+		t.Errorf("without kept %d", len(got))
+	}
+	got := fillUp(list[:1], list, list[1].ID, 3)
+	if len(got) != 3 || got[1].ID != list[2].ID || got[2].ID != list[3].ID {
+		t.Errorf("fillUp gave %d stories", len(got))
+	}
+	if list[1].Category != "sports" || got[0].ID != list[0].ID || len(fillUp(nil, list, list[0].ID, 2)) != 2 {
+		t.Errorf("fillUp changed its list")
+	}
+}

@@ -48,9 +48,7 @@ func (r *popularRepository) Published(category string, since time.Time, limit in
 		Select("a.*, p.outlet AS popular_outlet, p.rank AS popular_rank, p.hits AS popular_hits").
 		Joins("JOIN popular_stories p ON p.url = "+sourceKey).
 		Where("a.status = ? AND p.fetched_at >= ?", "published", since)
-	if category != "" {
-		q = q.Where("a.category = ?", category)
-	}
+	q = byCategory(q, "a.category", category)
 	err := q.Order("p.hits DESC, p.rank ASC, a.published_at DESC").Limit(limit).Scan(&out).Error
 	return out, err
 }
