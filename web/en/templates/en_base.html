@@ -6,7 +6,7 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/en/static/swallow.css?v=1">
-  <link rel="stylesheet" href="/en/static/en.css?v=3">
+  <link rel="stylesheet" href="/en/static/en.css?v=4">
   {{ with .Canonical }}<link rel="canonical" href="{{ . }}">{{ end }}
   {{ with .TopicsCSS }}<style>{{ . }}</style>{{ end }}
 {{ end }}
@@ -16,23 +16,67 @@
   {{ template "en_header" . }}
   {{ template "en_navbar" . }}
   {{ template "en_topics_bar" . }}
+  {{ template "en_topics_ask" . }}
   {{ template "en_megamenu" . }}
 {{ end }}
 
-{{/* The reader's choice of categories, made on the Bangla site (internal/english/topics.go). */}}
+{{/* The reader's choice: made here among the sections, else on the Bangla site (internal/english/topics.go). */}}
 {{ define "en_topics_bar" }}{{ with .Topics }}
 <div class="en-topics-bar" role="note">
   <div class="row"><div class="column">
     <div class="en-topics-bar-in">
-      <span>Your topics: <b>{{ . }}</b> (chosen on the Bangla site) — showing only these.</span>
+      <span>Your topics: <b>{{ . }}</b>{{ if not $.TopicsHere }} (chosen on the Bangla site){{ end }} — showing only these.</span>
       <span class="en-topics-bar-act">
-        <a href="/topics?next={{ $.Here }}">Change topics</a>
-        <form method="post" action="/topics"><input type="hidden" name="next" value="{{ $.Here }}"><button type="submit" name="all" value="1">Show all news</button></form>
+        <a href="/en/topics?next={{ $.Here }}">Change topics</a>
+        <form method="post" action="/en/topics"><input type="hidden" name="next" value="{{ $.Here }}"><button type="submit" name="all" value="1">Show all news</button></form>
       </span>
     </div>
   </div></div>
 </div>
 {{ end }}{{ end }}
+
+{{/* The sections to choose from, checked as chosen. */}}
+{{ define "en_topics_checks" }}
+<div class="en-topics-grid">
+  {{ range . }}<label class="en-topic"><input type="checkbox" name="sec" value="{{ .Key }}"{{ if .Chosen }} checked{{ end }}><span>{{ .Label }}</span><small>{{ .Count }} stories</small></label>
+  {{ end }}
+</div>
+{{ end }}
+
+{{/* A first visit, or one from the Bangla site with no choice made here, asks which sections; "Later" puts it aside (a visit from the Bangla site asks again). */}}
+{{ define "en_topics_ask" }}{{ if .AskTopics }}{{ with .TopicOptions }}
+<div class="en-topics-ask" data-en-topics-ask hidden>
+  <div class="en-topics-box" role="dialog" aria-modal="true" aria-labelledby="en-topics-q">
+    <h2 id="en-topics-q">Which news do you want to read?</h2>
+    <p>Pick the sections you want: this site will show you only their news. Your choice stays in this browser; you can change it any time.</p>
+    <form method="post" action="/en/topics">
+      <input type="hidden" name="next" value="{{ $.Here }}">
+      {{ template "en_topics_checks" . }}
+      <div class="en-topics-actions">
+        <button type="submit" class="en-topics-save">Save</button>
+        <button type="button" class="en-topics-later" data-en-topics-later>Later</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  (function () {
+    var ask = document.querySelector('[data-en-topics-ask]');
+    if (!ask) return;
+    // (The Bangla link's ?from=bn is not kept: a reload does not ask again.)
+    try { var u = new URL(location.href); if (u.searchParams.has('from')) { u.searchParams.delete('from'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {}
+    function close() {
+      document.cookie = 'ds_topics_en_asked=1; max-age=2592000; path=/; SameSite=Lax';
+      ask.hidden = true;
+      document.body.classList.remove('en-topics-open');
+    }
+    setTimeout(function () { ask.hidden = false; document.body.classList.add('en-topics-open'); }, 800);
+    ask.querySelector('[data-en-topics-later]').addEventListener('click', close);
+    ask.addEventListener('click', function (e) { if (e.target === ask) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !ask.hidden) close(); });
+  })();
+</script>
+{{ end }}{{ end }}{{ end }}
 
 {{ define "en_header_news" }}
 {{ range .HeaderNews }}

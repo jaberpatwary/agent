@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,11 @@ var TemplateDir = "web/en/templates"
 type site struct {
 	db  *gorm.DB
 	tpl *template.Template
+
+	// The sections' stories, counted for a reader's choice (topics.go).
+	topicMu     sync.Mutex
+	topicAt     time.Time
+	topicCounts map[string]int64
 }
 
 // Mount adds the English portal (/en) and the e-paper (/epaper) to the
@@ -83,6 +89,8 @@ func (s *site) routes(r *gin.Engine) {
 	r.GET("/en/todays-news", s.todays)
 	r.GET("/en/search", s.search)
 	r.GET("/en/article/:id", s.article)
+	r.GET("/en/topics", s.topicsPage) // a reader's choice of sections (topics.go)
+	r.POST("/en/topics", s.saveTopics)
 	r.GET("/en/:section", s.section)
 	r.GET("/en/:section/:sub", s.section)
 	r.GET("/en/:section/:sub/:sub2", s.section)
@@ -96,17 +104,24 @@ func (s *site) routes(r *gin.Engine) {
 }
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {
-	// The reader's choice of categories (topics.go) holds on /en, not on
-	// the e-paper: the menu shows only its sections, a line names it.
+	// The reader's choice (topics.go) holds on /en, not on the e-paper: the
+	// menu shows only its sections, a line names it; a first visit, or one
+	// from the Bangla site, with no choice made here asks for one.
 	var sc scope
-	if strings.HasPrefix(c.Request.URL.Path, "/en") {
+	path := c.Request.URL.Path
+	if strings.HasPrefix(path, "/en") {
 		sc = scopeOf(c)
+		data["Here"] = here(c)
+		if path != "/en/topics" && asksTopics(c) {
+			data["AskTopics"] = true
+			data["TopicOptions"] = s.topicOptions(chosenHere(c))
+		}
 	}
 	data["HeaderNews"] = s.latestIn(sc, 3)
 	if sc.on() {
 		data["Topics"] = sc.names()
+		data["TopicsHere"] = sc.here
 		data["TopicsCSS"] = sc.hideCSS()
-		data["Here"] = c.Request.URL.RequestURI()
 	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(code)

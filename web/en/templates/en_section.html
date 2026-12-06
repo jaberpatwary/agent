@@ -12,7 +12,7 @@
     {{ if .NotChosen }}
     <div class="news-section section-spacer mt-5"><div class="row"><div class="column small-12">
       <div class="section-title-wrapper"><h2 class="section-title">{{ .Title }}</h2></div>
-      <p class="ds-empty">This section is not among your chosen topics, so its stories are not shown. <a href="/topics?next={{ .Href }}">Change topics</a> or <a href="/en/">back to the front page</a></p>
+      <p class="ds-empty">This section is not among your chosen topics, so its stories are not shown. <a href="/en/topics?next={{ .Href }}">Change topics</a> or <a href="/en/">back to the front page</a></p>
     </div></div></div>
     {{ else if .Empty }}
     <div class="news-section section-spacer mt-5"><div class="row"><div class="column small-12">

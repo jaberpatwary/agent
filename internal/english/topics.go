@@ -2,10 +2,14 @@ package english
 
 import (
 	"html/template"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -54,10 +58,20 @@ var topicTitles = map[string]string{"bangladesh": "Bangladesh", "international":
 type scope struct {
 	keys  []string
 	pairs []pair
+	here  bool // chosen among this portal's sections (en_topics), not on the Bangla site
 }
 
-// scopeOf is the choice the request's browser keeps.
+// scopeOf is the choice the request's browser keeps: the one made here
+// ("all": every story here), else the Bangla site's.
 func scopeOf(c *gin.Context) scope {
+	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
+		if raw == enTopicsAll {
+			return scope{here: true}
+		}
+		if sc := newEnScope(raw); sc.on() {
+			return sc
+		}
+	}
 	raw, err := c.Cookie(domain.TopicsCookie)
 	if err != nil {
 		return scope{}
@@ -142,8 +156,209 @@ func (sc scope) names() string {
 	names := make([]string, len(sc.keys))
 	for i, k := range sc.keys {
 		names[i] = topicTitles[k]
+		if sc.here {
+			names[i] = sectionLabel(k)
+		}
 	}
 	return strings.Join(names, ", ")
+}
+
+// --- the choice made here -------------------------------------------------------
+
+// A reader of the English portal chooses among its own sections, as one of
+// the Bangla portal among its categories: on a first visit, and whenever
+// they come over from the Bangla site (its "English" link, ?from=bn) with
+// no choice made here, they are asked (a Bangla choice checks its
+// sections); /en/topics changes it. It holds here before the Bangla one;
+// "all" shows every story here, whatever was chosen there.
+const (
+	enTopicsCookie      = "ds_topics_en"       // the chosen sections, comma-separated, or "all"
+	enTopicsAskedCookie = "ds_topics_en_asked" // the first visit's question answered or put aside
+	enTopicsAll         = "all"
+	enTopicsMaxAge      = 365 * 24 * 60 * 60
+)
+
+// enTopicOrder is the sections a reader may choose here, in the menu's order.
+var enTopicOrder = []string{"news", "opinion", "business", "sports", "lifestyle", "culture", "slow-reads", "youth", "ds"}
+
+// enPairs is what a section chosen here stands for: its stories, and those
+// its page shows besides (the youth page education news, Ds+ slow reads:
+// site.stories).
+func enPairs(sec string) []pair {
+	switch sec {
+	case "youth":
+		return []pair{{"youth", ""}, {"news", "education"}}
+	case "ds":
+		return []pair{{"ds", ""}, {"slow-reads", ""}}
+	}
+	return []pair{{sec, ""}}
+}
+
+// parseEnTopics reads a choice made here: known sections only, each once, in
+// the menu's order.
+func parseEnTopics(raw string) []string {
+	want := map[string]bool{}
+	for _, k := range strings.Split(raw, ",") {
+		want[strings.TrimSpace(k)] = true
+	}
+	var out []string
+	for _, k := range enTopicOrder {
+		if want[k] {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func newEnScope(raw string) scope {
+	sc := scope{here: true}
+	for _, k := range parseEnTopics(raw) {
+		sc.keys = append(sc.keys, k)
+		sc.pairs = append(sc.pairs, enPairs(k)...)
+	}
+	return sc
+}
+
+// bnSection is the section here a Bangla category is mostly found in: a
+// Bangla choice checks them when the reader is asked here.
+var bnSection = map[string]string{"bangladesh": "news", "international": "news", "opinion": "opinion", "sports": "sports",
+	"business": "business", "entertainment": "culture", "lifestyle": "lifestyle", "technology": "news", "literature": "culture",
+	"education": "youth", "environment": "news", "explainer": "slow-reads", "analysis": "slow-reads"}
+
+// chosenHere are the sections to check when the reader is asked: those
+// chosen here, else those of their Bangla choice.
+func chosenHere(c *gin.Context) map[string]bool {
+	out := map[string]bool{}
+	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != enTopicsAll {
+		for _, k := range parseEnTopics(raw) {
+			out[k] = true
+		}
+	}
+	if len(out) == 0 {
+		if raw, err := c.Cookie(domain.TopicsCookie); err == nil {
+			for _, k := range domain.ParseTopics(raw) {
+				out[bnSection[k]] = true
+			}
+		}
+	}
+	return out
+}
+
+// TopicOption is a section a reader may choose here.
+type TopicOption struct {
+	Key, Label, Count string
+	Chosen            bool
+}
+
+// topicOptions are the sections with stories of their own (Ds+ has none: its
+// page shows slow reads), a checked one besides, in the menu's order, each
+// with the stories it would show; counted again every ten minutes.
+func (s *site) topicOptions(chosen map[string]bool) []TopicOption {
+	s.topicMu.Lock()
+	if s.topicCounts == nil || time.Since(s.topicAt) > 10*time.Minute {
+		counts := map[string]int64{}
+		for _, k := range enTopicOrder {
+			var shown, own int64
+			s.listedIn(newEnScope(k)).Model(&Article{}).Count(&shown)
+			s.listed().Model(&Article{}).Where("section = ?", k).Count(&own)
+			counts[k], counts["own:"+k] = shown, own
+		}
+		s.topicCounts, s.topicAt = counts, time.Now()
+	}
+	counts := s.topicCounts
+	s.topicMu.Unlock()
+	var out []TopicOption
+	for _, k := range enTopicOrder {
+		if counts["own:"+k] > 0 || chosen[k] {
+			out = append(out, TopicOption{Key: k, Label: sectionLabel(k), Count: thousands(counts[k]), Chosen: chosen[k]})
+		}
+	}
+	return out
+}
+
+// thousands writes n as 6,599.
+func thousands(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// asksTopics tells whether a page asks the reader to choose: no choice made
+// here, and a first visit (no answer yet) or one from the Bangla site.
+func asksTopics(c *gin.Context) bool {
+	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
+		return false
+	}
+	if c.Query("from") == "bn" {
+		return true
+	}
+	_, err := c.Cookie(enTopicsAskedCookie)
+	return err != nil
+}
+
+// here is the page's address without the Bangla link's ?from=bn: the page
+// to come back to.
+func here(c *gin.Context) string {
+	u := *c.Request.URL
+	q := u.Query()
+	q.Del("from")
+	u.RawQuery = q.Encode()
+	return u.RequestURI()
+}
+
+// topicsPage is where a reader chooses this portal's sections (GET
+// /en/topics; ?next= the page to go back to).
+func (s *site) topicsPage(c *gin.Context) {
+	s.render(c, http.StatusOK, "en_topics.html", map[string]any{
+		"TopicOptions": s.topicOptions(chosenHere(c)),
+		"Next":         localPath(c.Query("next"), "/en/"),
+		"Canonical":    "/en/topics",
+	})
+}
+
+// saveTopics keeps a reader's choice here (POST /en/topics): the sections
+// checked ("sec", any number), or, with "all" or none checked, every story
+// here; then the page "next" names, one of this site's own, else the front
+// page. A form of another site's may not change it.
+func (s *site) saveTopics(c *gin.Context) {
+	if !fromThisSite(c) {
+		c.String(http.StatusForbidden, "forbidden")
+		return
+	}
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	val := strings.Join(parseEnTopics(strings.Join(c.PostFormArray("sec"), ",")), ",")
+	if c.PostForm("all") != "" || val == "" {
+		val = enTopicsAll
+	}
+	c.SetCookie(enTopicsCookie, val, enTopicsMaxAge, "/", "", secure, true)
+	c.SetCookie(enTopicsAskedCookie, "1", enTopicsMaxAge, "/", "", secure, false)
+	c.Redirect(http.StatusSeeOther, localPath(c.PostForm("next"), "/en/"))
+}
+
+// fromThisSite tells whether a form was sent from this site's own pages:
+// the browser's Origin, else its Referer, names this host. (A browser that
+// sends neither may: a reader's choice is no harm to change.)
+func fromThisSite(c *gin.Context) bool {
+	from := c.GetHeader("Origin")
+	if from == "" || from == "null" {
+		from = c.GetHeader("Referer")
+	}
+	if from == "" {
+		return true
+	}
+	u, err := url.Parse(from)
+	return err == nil && u.Host == c.Request.Host
+}
+
+// localPath is p when it is a path of this site's own, else dflt.
+func localPath(p, dflt string) string {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") {
+		return dflt
+	}
+	return p
 }
 
 // menuLinks are the /en/ addresses the menu links to (The Daily Star's own

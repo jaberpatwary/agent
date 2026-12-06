@@ -1,15 +1,19 @@
 package english
 
 import (
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 // A reader's choice made on the Bangla site holds here: each Bangla
 // category stands for its English sections and sub-sections.
 func TestScopeOfABanglaChoice(t *testing.T) {
 	sc := newScope("sports,education,unknown")
-	if !sc.on() || sc.names() != "Sports, Education" {
+	if !sc.on() || sc.here || sc.names() != "Sports, Education" {
 		t.Fatalf("choice %v named %q", sc.keys, sc.names())
 	}
 	for _, c := range []struct {
@@ -51,26 +55,124 @@ func TestScopeOfABanglaChoice(t *testing.T) {
 	}
 }
 
+// A choice made here, among this portal's sections: each stands for its
+// stories and those its page shows; it holds before a Bangla choice, and
+// "all" shows everything here.
+func TestScopeOfAChoiceMadeHere(t *testing.T) {
+	sc := newEnScope("youth,sports,bogus")
+	if !sc.here || sc.names() != "Sports, Youth" {
+		t.Fatalf("choice %v named %q", sc.keys, sc.names())
+	}
+	if !sc.allows("sports", "football") || !sc.allows("news", "education") || sc.allows("news", "politics") {
+		t.Errorf("youth stands for its page's stories (education news), sports for all sports")
+	}
+	for _, c := range []struct {
+		cookies string
+		want    string
+		on      bool
+	}{
+		{"ds_topics_en=business; ds_topics=sports", "Business", true},
+		{"ds_topics_en=all; ds_topics=sports", "", false},
+		{"ds_topics=sports", "Sports", true},
+		{"", "", false},
+	} {
+		ctx := testContext("GET", "/en/", c.cookies)
+		got := scopeOf(ctx)
+		if got.on() != c.on || got.names() != c.want {
+			t.Errorf("cookies %q: on %v named %q", c.cookies, got.on(), got.names())
+		}
+	}
+	if !asksTopics(testContext("GET", "/en/", "")) || asksTopics(testContext("GET", "/en/", "ds_topics_en_asked=1")) ||
+		!asksTopics(testContext("GET", "/en/?from=bn", "ds_topics_en_asked=1")) || asksTopics(testContext("GET", "/en/?from=bn", "ds_topics_en=sports")) {
+		t.Errorf("asked: on a first visit, or one from the Bangla site with no choice made here")
+	}
+	if got := here(testContext("GET", "/en/sports?from=bn&page=2", "")); got != "/en/sports?page=2" {
+		t.Errorf("here %q", got)
+	}
+	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation")); !got["sports"] || !got["youth"] || len(got) != 2 {
+		t.Errorf("a Bangla choice checks %v", got)
+	}
+	if thousands(6599) != "6,599" || thousands(57) != "57" || thousands(1234567) != "1,234,567" {
+		t.Errorf("thousands")
+	}
+}
+
+// Saving keeps the sections checked, or "all"; only this site's own forms
+// may; the reader goes back to the page they came from.
+func TestSaveTopics(t *testing.T) {
+	s := &site{}
+	for _, c := range []struct {
+		form, origin, cookie, location string
+		code                           int
+	}{
+		{"sec=sports&sec=business&next=%2Fen%2Fsports", "http://localhost:8082", "ds_topics_en=business%2Csports", "/en/sports", 303},
+		{"all=1&next=%2Fen%2F", "http://localhost:8082", "ds_topics_en=all", "/en/", 303},
+		{"next=https%3A%2F%2Fevil.example", "", "ds_topics_en=all", "/en/", 303},
+		{"sec=sports", "https://evil.example", "", "", 403},
+	} {
+		w := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(w)
+		req := httptest.NewRequest("POST", "http://localhost:8082/en/topics", strings.NewReader(c.form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.origin != "" {
+			req.Header.Set("Origin", c.origin)
+		}
+		ctx.Request = req
+		s.saveTopics(ctx)
+		if ctx.Writer.Status() != c.code || w.Header().Get("Location") != c.location {
+			t.Errorf("%s: %d to %q", c.form, ctx.Writer.Status(), w.Header().Get("Location"))
+		}
+		if got := strings.Join(w.Header()["Set-Cookie"], " | "); c.cookie != "" && !strings.Contains(got, c.cookie+";") {
+			t.Errorf("%s: cookies %s", c.form, got)
+		}
+	}
+}
+
 // With a choice, the pages name it under the menu, with the way to change
 // it or show everything, and hide the menu's other sections; a section
-// outside it says so.
+// outside it says so; a first visit asks which sections.
 func TestPagesShowTheChoice(t *testing.T) {
 	sc := newScope("sports")
 	all := sampleStories()
 	home := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all),
 		"Topics": sc.names(), "TopicsCSS": sc.hideCSS(), "Here": "/en/"})
-	for _, want := range []string{"en-topics-bar", "Your topics: <b>Sports</b>", `action="/topics"`, `name="next" value="/en/"`, "/topics?next=%2fen%2f", `li:has(> a[href="/en/opinion"])`} {
+	for _, want := range []string{"en-topics-bar", "Your topics: <b>Sports</b> (chosen on the Bangla site)", `action="/en/topics"`, `name="next" value="/en/"`, "/en/topics?next=%2fen%2f", `li:has(> a[href="/en/opinion"])`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home with a choice lacks %q", want)
 		}
 	}
+	mine := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "Topics": "Sports", "TopicsHere": true, "Here": "/en/"})
+	if !strings.Contains(mine, "Your topics: <b>Sports</b> — showing") {
+		t.Errorf("a choice made here is not said to be the Bangla site's")
+	}
 	plain := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all)})
-	if strings.Contains(plain, "en-topics-bar") || strings.Contains(plain, "li:has(") {
+	if strings.Contains(plain, "en-topics-bar") || strings.Contains(plain, "li:has(") || strings.Contains(plain, `class="en-topics-ask"`) {
 		t.Errorf("home with no choice changed")
+	}
+	asked := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "AskTopics": true, "Here": "/en/",
+		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
+	for _, want := range []string{`class="en-topics-ask"`, `name="sec" value="news"`, `value="sports" checked`, "6,599 stories", "data-en-topics-later", "Which news do you want to read?"} {
+		if !strings.Contains(asked, want) {
+			t.Errorf("first visit lacks %q", want)
+		}
+	}
+	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports", "TopicOptions": []TopicOption{{Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
+	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) {
+		t.Errorf("the choosing page lacks its form")
 	}
 	sec, _ := findSection("opinion")
 	out := draw(t, "en_section.html", map[string]any{"Title": "Opinion", "Href": "/en/opinion", "Section": sec, "NotChosen": true})
-	if !strings.Contains(out, "not among your chosen topics") || !strings.Contains(out, "/topics?next=%2fen%2fopinion") {
+	if !strings.Contains(out, "not among your chosen topics") || !strings.Contains(out, "/en/topics?next=%2fen%2fopinion") {
 		t.Errorf("a section outside the choice does not say so")
 	}
+}
+
+func testContext(method, target, cookies string) *gin.Context {
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	u, _ := url.Parse("http://localhost:8082" + target)
+	ctx.Request = httptest.NewRequest(method, u.String(), nil)
+	if cookies != "" {
+		ctx.Request.Header.Set("Cookie", cookies)
+	}
+	return ctx
 }

@@ -141,3 +141,29 @@ a.gs-title b, .gs-snippet b { font-weight: 700; }
 .en-topics-bar-act a,
 .en-topics-bar-act button { color: #0a58a8 !important; font: inherit !important; font-weight: 600 !important; background: none !important; border: 0 !important; padding: 0 !important; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-transform: none !important; }
 .en-topics-bar-act form { display: inline; margin: 0; }
+
+/* The question on a first visit, and the topics page. (The theme styles every button: these win.) */
+.en-topics-ask { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.en-topics-ask[hidden] { display: none; }
+body.en-topics-open { overflow: hidden; }
+.en-topics-box { background: #fff; width: 100%; max-width: 600px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 10px; padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+.en-topics-box h2 { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+.en-topics-box p,
+.en-topics-page p { color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 16px; }
+.en-topics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 20px; }
+@media (min-width: 640px) { .en-topics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.en-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; border: 1px solid #d6dde6; border-radius: 8px; padding: 10px 12px; cursor: pointer; user-select: none; }
+.en-topic:hover { border-color: #0a58a8; }
+.en-topic:has(input:checked) { border-color: #0a58a8; background: #eef5fd; }
+.en-topic input { width: 18px; height: 18px; accent-color: #0a58a8; flex: none; margin: 0; }
+.en-topic span { font-weight: 600; font-size: 17px; flex: 1 1 0; min-width: 0; }
+.en-topic small { flex-basis: 100%; padding-left: 28px; color: #6b7280; font-family: Inter, sans-serif; font-size: 12px; }
+.en-topics-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.en-topics-actions button.en-topics-save,
+.en-topics-actions button.en-topics-later { font-family: Inter, sans-serif !important; font-weight: 600 !important; font-size: 15px !important; line-height: 1.2 !important;
+  border-radius: 6px !important; padding: 11px 22px !important; height: auto !important; min-height: 0 !important; text-transform: none !important; letter-spacing: 0 !important; cursor: pointer; }
+.en-topics-actions button.en-topics-save { background: #0a58a8 !important; color: #fff !important; border: 1px solid #0a58a8 !important; }
+.en-topics-actions button.en-topics-save:hover { background: #084a8e !important; }
+.en-topics-actions button.en-topics-later { background: #fff !important; color: #1f2937 !important; border: 1px solid #c9d2dd !important; }
+.en-topics-actions button.en-topics-later:hover { border-color: #6b7280 !important; }
+.en-topics-page { max-width: 760px; margin: 24px 0 48px; }

@@ -1,0 +1,36 @@
+{{ define "en_topics.html" }}<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  {{ template "en_head" . }}
+  <title>Your topics | The Daily Star</title>
+  <meta name="robots" content="noindex">
+</head>
+<body class="path-taxonomy">
+<div class="page-wrapper dialog-off-canvas-main-canvas">
+  {{ template "en_top" . }}
+  <main role="main" class="main" id="main-content">
+    <div class="news-section section-spacer mt-5"><div class="row"><div class="column small-12">
+      <div class="section-title-wrapper"><h1 class="section-title">Your topics</h1></div>
+      <div class="en-topics-page">
+        <p>Pick the sections you want: this site will show you only their news, on the front page, in Today's News, in search and beside every story. With none picked, it shows all the news. Your choice stays in this browser; no sign-in is needed. (A choice made on the Bangla site holds here until you make one here.)</p>
+        {{ with .TopicOptions }}
+        <form method="post" action="/en/topics">
+          <input type="hidden" name="next" value="{{ $.Next }}">
+          {{ template "en_topics_checks" . }}
+          <div class="en-topics-actions">
+            <button type="submit" class="en-topics-save">Save</button>
+            <button type="submit" name="all" value="1" class="en-topics-later">Show all news</button>
+          </div>
+        </form>
+        {{ else }}
+        <p class="ds-empty">No stories yet. <a href="/en/">Back to the front page</a></p>
+        {{ end }}
+      </div>
+    </div></div></div>
+  </main>
+  {{ template "en_footer" . }}
+</div>
+{{ template "en_scripts" . }}
+</body>
+</html>
+{{ end }}
