@@ -16,9 +16,10 @@
         <div class="column small-12">
           <div class="section-title-wrapper"><h1 class="section-title">পছন্দের বিষয়</h1></div>
           <div class="ds-topics-page">
-            <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে — প্রথম পাতা, সর্বশেষ, সর্বাধিক পঠিত, খোঁজ, সব জায়গায়। কোনো বিষয় না বাছলে সব খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে; লগইন লাগবে না।</p>
+            <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে — প্রথম পাতা, সর্বশেষ, সর্বাধিক পঠিত, খোঁজ, সব জায়গায়; ইংরেজি পোর্টালেও (English)। কোনো বিষয় না বাছলে সব খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে; লগইন লাগবে না।</p>
             {{ with .TopicOptions }}
             <form method="post" action="/topics">
+              {{ with $.Next }}<input type="hidden" name="next" value="{{ . }}">{{ end }}
               {{ template "topics_checks" . }}
               <div class="ds-topics-actions">
                 <button type="submit" class="ds-topics-save">সংরক্ষণ করুন</button>

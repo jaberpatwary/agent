@@ -70,6 +70,16 @@ func TestTopicsInMenu(t *testing.T) {
 	}
 }
 
+// After saving, the reader goes back to a page of this site's own only.
+func TestLocalPath(t *testing.T) {
+	for in, want := range map[string]string{"/en/": "/en/", "/en/sports?page=2": "/en/sports?page=2", "": "/",
+		"https://evil.example": "/", "//evil.example": "/", `/\evil.example`: "/", "en/": "/"} {
+		if got := localPath(in); got != want {
+			t.Errorf("localPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // Only this site's own forms change the choice.
 func TestFromThisSite(t *testing.T) {
 	for _, c := range []struct {

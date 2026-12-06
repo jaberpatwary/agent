@@ -45,6 +45,7 @@ func Mount(r *gin.Engine, db *gorm.DB, cfg *config.Config, backup imagestore.Bac
 	if err != nil {
 		return fmt.Errorf("english: templates: %w", err)
 	}
+	loadMenuLinks(TemplateDir) // (a reader's choice hides the menu's other sections: topics.go)
 	s := &site{db: db, tpl: tpl}
 	s.routes(r)
 
@@ -95,7 +96,18 @@ func (s *site) routes(r *gin.Engine) {
 }
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {
-	data["HeaderNews"] = s.latest(3)
+	// The reader's choice of categories (topics.go) holds on /en, not on
+	// the e-paper: the menu shows only its sections, a line names it.
+	var sc scope
+	if strings.HasPrefix(c.Request.URL.Path, "/en") {
+		sc = scopeOf(c)
+	}
+	data["HeaderNews"] = s.latestIn(sc, 3)
+	if sc.on() {
+		data["Topics"] = sc.names()
+		data["TopicsCSS"] = sc.hideCSS()
+		data["Here"] = c.Request.URL.RequestURI()
+	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(code)
 	if err := s.tpl.ExecuteTemplate(c.Writer, name, data); err != nil {
@@ -109,15 +121,21 @@ func (s *site) notFound(c *gin.Context) {
 
 // --- stories ------------------------------------------------------------------
 
-func (s *site) latest(n int) []Article {
+func (s *site) latest(n int) []Article { return s.latestIn(scope{}, n) }
+
+// latestIn are the n newest stories of a reader's choice (none: of all).
+func (s *site) latestIn(sc scope, n int) []Article {
 	var out []Article
-	s.listed().Order("published_at desc").Limit(n).Find(&out)
+	s.listedIn(sc).Order("published_at desc").Limit(n).Find(&out)
 	return out
 }
 
-func (s *site) stories(section, sub string, limit int) []Article {
+// listedIn is listed narrowed to a reader's choice.
+func (s *site) listedIn(sc scope) *gorm.DB { return sc.where(s.listed()) }
+
+func (s *site) stories(sc scope, section, sub string, limit int) []Article {
 	var out []Article
-	q := s.listed().Order("published_at desc").Limit(limit)
+	q := s.listedIn(sc).Order("published_at desc").Limit(limit)
 	switch {
 	case section == "youth":
 		// The outlets have no youth desk: campus and education news stands in.
@@ -136,7 +154,7 @@ func (s *site) stories(section, sub string, limit int) []Article {
 // --- pages --------------------------------------------------------------------
 
 func (s *site) home(c *gin.Context) {
-	all := s.latest(200)
+	all := s.latestIn(scopeOf(c), 200)
 	if len(all) == 0 {
 		s.render(c, http.StatusOK, "en_section.html", map[string]any{"Title": "News", "Empty": true})
 		return
@@ -166,11 +184,17 @@ func (s *site) section(c *gin.Context) {
 	if page < 1 {
 		page = 1
 	}
-	pool := s.stories(sec.Key, sub.Key, 300)
 	title, href := sec.Label, "/en/"+sec.Key
 	if sub.Key != "" {
 		title, href = sub.Label, href+"/"+sub.Key
 	}
+	// A section outside the reader's choice says so (topics.go).
+	sc := scopeOf(c)
+	if !sc.allowsSection(sec.Key) || (sub.Key != "" && !sc.allows(sec.Key, sub.Key)) {
+		s.render(c, http.StatusOK, "en_section.html", map[string]any{"Title": title, "Href": href, "Section": sec, "NotChosen": true, "Canonical": href})
+		return
+	}
+	pool := s.stories(sc, sec.Key, sub.Key, 300)
 	var blocks []Block
 	specs, own := pageBlocks[sec.Key]
 	if sub.Key != "" || !own {
@@ -195,8 +219,9 @@ func (s *site) todays(c *gin.Context) {
 	}
 	var list []Article
 	var total int64
-	s.listed().Model(&Article{}).Count(&total)
-	s.listed().Order("published_at desc").Offset((page - 1) * 20).Limit(20).Find(&list)
+	sc := scopeOf(c)
+	s.listedIn(sc).Model(&Article{}).Count(&total)
+	s.listedIn(sc).Order("published_at desc").Offset((page - 1) * 20).Limit(20).Find(&list)
 	s.render(c, http.StatusOK, "en_todays.html", map[string]any{
 		"List": list, "Page": page, "HasMore": int64(page*20) < total, "Canonical": "/en/todays-news",
 	})
@@ -213,7 +238,7 @@ func (s *site) search(c *gin.Context) {
 	var total int64
 	if q != "" {
 		like := "%" + strings.ToLower(q) + "%"
-		where := s.listed().Model(&Article{}).Where("LOWER(title) LIKE ? OR LOWER(summary) LIKE ?", like, like)
+		where := s.listedIn(scopeOf(c)).Model(&Article{}).Where("LOWER(title) LIKE ? OR LOWER(summary) LIKE ?", like, like)
 		where.Count(&total)
 		where.Order("published_at desc").Offset((page - 1) * 10).Limit(10).Find(&list)
 	}
@@ -238,9 +263,16 @@ func (s *site) article(c *gin.Context) {
 		s.notFound(c)
 		return
 	}
+	// The story is shown whatever the reader's choice; the stories around it
+	// are of the choice (a story outside it has its related from the choice).
+	sc := scopeOf(c)
 	var related, picks []Article
-	s.listed().Where("section = ? AND sub = ? AND id <> ?", a.Section, a.Sub, a.ID).Order("published_at desc").Limit(5).Find(&related)
-	s.listed().Where("id <> ?", a.ID).Order("published_at desc").Limit(5).Find(&picks)
+	if sc.allows(a.Section, a.Sub) {
+		s.listedIn(sc).Where("section = ? AND sub = ? AND id <> ?", a.Section, a.Sub, a.ID).Order("published_at desc").Limit(5).Find(&related)
+	} else {
+		s.listedIn(sc).Where("id <> ?", a.ID).Order("published_at desc").Offset(5).Limit(5).Find(&related)
+	}
+	s.listedIn(sc).Where("id <> ?", a.ID).Order("published_at desc").Limit(5).Find(&picks)
 	s.render(c, http.StatusOK, "en_article.html", map[string]any{
 		"A": a, "Related": related, "Picks": picks, "Canonical": "/en/article/" + a.ID.String(),
 	})

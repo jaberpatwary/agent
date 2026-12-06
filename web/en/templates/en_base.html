@@ -6,16 +6,33 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/en/static/swallow.css?v=1">
-  <link rel="stylesheet" href="/en/static/en.css?v=2">
+  <link rel="stylesheet" href="/en/static/en.css?v=3">
   {{ with .Canonical }}<link rel="canonical" href="{{ . }}">{{ end }}
+  {{ with .TopicsCSS }}<style>{{ . }}</style>{{ end }}
 {{ end }}
 
 {{/* The masthead, menu bar and mega menu (generated chrome.html). */}}
 {{ define "en_top" }}
   {{ template "en_header" . }}
   {{ template "en_navbar" . }}
+  {{ template "en_topics_bar" . }}
   {{ template "en_megamenu" . }}
 {{ end }}
+
+{{/* The reader's choice of categories, made on the Bangla site (internal/english/topics.go). */}}
+{{ define "en_topics_bar" }}{{ with .Topics }}
+<div class="en-topics-bar" role="note">
+  <div class="row"><div class="column">
+    <div class="en-topics-bar-in">
+      <span>Your topics: <b>{{ . }}</b> (chosen on the Bangla site) — showing only these.</span>
+      <span class="en-topics-bar-act">
+        <a href="/topics?next={{ $.Here }}">Change topics</a>
+        <form method="post" action="/topics"><input type="hidden" name="next" value="{{ $.Here }}"><button type="submit" name="all" value="1">Show all news</button></form>
+      </span>
+    </div>
+  </div></div>
+</div>
+{{ end }}{{ end }}
 
 {{ define "en_header_news" }}
 {{ range .HeaderNews }}

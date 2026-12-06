@@ -132,3 +132,12 @@ a.gs-title b, .gs-snippet b { font-weight: 700; }
 .en-source { font-weight: 500; }
 .en-source a { text-decoration: underline; }
 .en-readmore { display: inline-block; margin: 8px 0 24px; padding: 10px 18px; border: 1px solid currentColor; font-family: Inter, sans-serif; font-size: 14px; text-transform: uppercase; }
+
+/* The reader's choice of categories, made on the Bangla site (internal/english/topics.go). */
+.en-topics-bar { background: #f2f6fb; border-bottom: 1px solid #dfe7f1; font-family: Inter, sans-serif; font-size: 14px; line-height: 1.5; }
+.en-topics-bar-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0; }
+.en-topics-bar b { font-weight: 700; }
+.en-topics-bar-act { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.en-topics-bar-act a,
+.en-topics-bar-act button { color: #0a58a8 !important; font: inherit !important; font-weight: 600 !important; background: none !important; border: 0 !important; padding: 0 !important; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-transform: none !important; }
+.en-topics-bar-act form { display: inline; margin: 0; }

@@ -22,14 +22,13 @@ import (
 // was.
 
 const (
-	topicsCookie      = "ds_topics"       // the chosen categories, comma-separated
-	topicsAskedCookie = "ds_topics_asked" // the first visit's question answered or put aside
+	topicsCookie      = domain.TopicsCookie // the chosen categories, comma-separated (the English portal reads it too)
+	topicsAskedCookie = "ds_topics_asked"   // the first visit's question answered or put aside
 	topicsMaxAge      = 365 * 24 * 60 * 60
 )
 
 // topicOrder is every category a reader may choose, in the menu's order.
-var topicOrder = []string{"bangladesh", "international", "opinion", "sports", "business", "entertainment",
-	"lifestyle", "technology", "literature", "education", "environment", "explainer", "analysis"}
+var topicOrder = domain.TopicOrder
 
 // Topics is a reader's choice of categories; none is every category.
 type Topics struct {
@@ -38,19 +37,7 @@ type Topics struct {
 
 // parseTopics reads a choice: known categories only, each once, in
 // topicOrder.
-func parseTopics(raw string) Topics {
-	want := map[string]bool{}
-	for _, k := range strings.Split(raw, ",") {
-		want[strings.TrimSpace(k)] = true
-	}
-	var t Topics
-	for _, k := range topicOrder {
-		if want[k] {
-			t.Keys = append(t.Keys, k)
-		}
-	}
-	return t
-}
+func parseTopics(raw string) Topics { return Topics{Keys: domain.ParseTopics(raw)} }
 
 // topicsOf is the choice the request's browser keeps.
 func topicsOf(c *gin.Context) Topics {
@@ -171,17 +158,24 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 	if k := c.Query("add"); parseTopics(k).Any() {
 		want = k
 	}
+	next := ""
+	if n := c.Query("next"); n != "" {
+		next = localPath(n) // (the page to go back to: the English portal's line links here)
+	}
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
 		"TopicOptions": h.topicOptions(t, want),
 		"HeaderNews":   h.headerNews(t),
 		"Category":     "__topics",
+		"Next":         next,
 	})
 }
 
 // SaveTopics keeps a reader's choice (POST /topics): the categories checked
-// ("cat", any number), or, with "all" or none checked, every category. A
-// form of another site's may not change it.
+// ("cat", any number), or, with "all" or none checked, every category; then
+// shows the page "next" names, one of this site's own (the English
+// portal's line sends its readers back there), else the front page. A form
+// of another site's may not change it.
 func (h *PublicHandler) SaveTopics(c *gin.Context) {
 	if !fromThisSite(c) {
 		c.String(http.StatusForbidden, "forbidden")
@@ -196,7 +190,15 @@ func (h *PublicHandler) SaveTopics(c *gin.Context) {
 		c.SetCookie(topicsCookie, t.Filter(), topicsMaxAge, "/", "", secure, true)
 	}
 	c.SetCookie(topicsAskedCookie, "1", topicsMaxAge, "/", "", secure, false)
-	c.Redirect(http.StatusSeeOther, "/")
+	c.Redirect(http.StatusSeeOther, localPath(c.PostForm("next")))
+}
+
+// localPath is p when it is a path of this site's own, else the front page.
+func localPath(p string) string {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") {
+		return "/"
+	}
+	return p
 }
 
 // fromThisSite tells whether a form was sent from this site's own pages:
