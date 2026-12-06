@@ -55,7 +55,7 @@ func TestTopicsInMenu(t *testing.T) {
 	}
 	asked := render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Articles": testArticles("bangladesh", 5), "Page": 1, "AskTopics": true,
 		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
-	for _, want := range []string{`class="ds-topics-ask"`, `name="cat" value="sports"`, "২২টি খবর", "data-topics-later"} {
+	for _, want := range []string{`class="ds-topics-ask"`, `name="cat" value="sports"`, "২২টি খবর", "data-topics-later", `name="all" value="1"`} {
 		if !strings.Contains(asked, want) {
 			t.Errorf("first visit lacks %q", want)
 		}

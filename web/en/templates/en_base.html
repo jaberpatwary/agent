@@ -48,12 +48,13 @@
 <div class="en-topics-ask" data-en-topics-ask hidden>
   <div class="en-topics-box" role="dialog" aria-modal="true" aria-labelledby="en-topics-q">
     <h2 id="en-topics-q">Which news do you want to read?</h2>
-    <p>Pick the sections you want: this site will show you only their news. Your choice stays in this browser; you can change it any time.</p>
+    <p>Pick the sections you want: this site will show you only their news. To read all the English news, choose "Show all news". Your choice stays in this browser; you can change it any time.</p>
     <form method="post" action="/en/topics">
       <input type="hidden" name="next" value="{{ $.Here }}">
       {{ template "en_topics_checks" . }}
       <div class="en-topics-actions">
         <button type="submit" class="en-topics-save">Save</button>
+        <button type="submit" name="all" value="1" class="en-topics-later">Show all news</button>
         <button type="button" class="en-topics-later" data-en-topics-later>Later</button>
       </div>
     </form>

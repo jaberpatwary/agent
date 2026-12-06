@@ -151,7 +151,7 @@ func TestPagesShowTheChoice(t *testing.T) {
 	}
 	asked := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "AskTopics": true, "Here": "/en/",
 		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
-	for _, want := range []string{`class="en-topics-ask"`, `name="sec" value="news"`, `value="sports" checked`, "6,599 stories", "data-en-topics-later", "Which news do you want to read?"} {
+	for _, want := range []string{`class="en-topics-ask"`, `name="sec" value="news"`, `value="sports" checked`, "6,599 stories", "data-en-topics-later", "Which news do you want to read?", `name="all" value="1" class="en-topics-later">Show all news`} {
 		if !strings.Contains(asked, want) {
 			t.Errorf("first visit lacks %q", want)
 		}
