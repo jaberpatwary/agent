@@ -226,19 +226,18 @@ var bnSection = map[string]string{"bangladesh": "news", "international": "news",
 	"education": "youth", "environment": "news", "explainer": "slow-reads", "analysis": "slow-reads"}
 
 // chosenHere are the sections to check when the reader is asked: those
-// chosen here, else those of their Bangla choice.
+// chosen here (none for all the news), else those of their Bangla choice.
 func chosenHere(c *gin.Context) map[string]bool {
 	out := map[string]bool{}
-	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != enTopicsAll {
+	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
 		for _, k := range parseEnTopics(raw) {
 			out[k] = true
 		}
+		return out
 	}
-	if len(out) == 0 {
-		if raw, err := c.Cookie(domain.TopicsCookie); err == nil {
-			for _, k := range domain.ParseTopics(raw) {
-				out[bnSection[k]] = true
-			}
+	if raw, err := c.Cookie(domain.TopicsCookie); err == nil {
+		for _, k := range domain.ParseTopics(raw) {
+			out[bnSection[k]] = true
 		}
 	}
 	return out
@@ -285,14 +284,15 @@ func thousands(n int64) string {
 	return s
 }
 
-// asksTopics tells whether a page asks the reader to choose: no choice made
-// here, and a first visit (no answer yet) or one from the Bangla site.
+// asksTopics tells whether a page asks the reader to choose: every time
+// they come from the Bangla site (its "English" link), the choice so far
+// checked; else on a first visit (no choice made here, no answer yet).
 func asksTopics(c *gin.Context) bool {
-	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
-		return false
-	}
 	if c.Query("from") == "bn" {
 		return true
+	}
+	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
+		return false
 	}
 	_, err := c.Cookie(enTopicsAskedCookie)
 	return err != nil
@@ -311,9 +311,13 @@ func here(c *gin.Context) string {
 // topicsPage is where a reader chooses this portal's sections (GET
 // /en/topics; ?next= the page to go back to).
 func (s *site) topicsPage(c *gin.Context) {
+	next := localPath(c.Query("next"), "/en/")
+	if strings.HasPrefix(next, "/en/topics") {
+		next = "/en/" // "My Topics" on this page itself
+	}
 	s.render(c, http.StatusOK, "en_topics.html", map[string]any{
 		"TopicOptions": s.topicOptions(chosenHere(c)),
-		"Next":         localPath(c.Query("next"), "/en/"),
+		"Next":         next,
 		"Canonical":    "/en/topics",
 	})
 }

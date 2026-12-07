@@ -133,7 +133,8 @@ a.gs-title b, .gs-snippet b { font-weight: 700; }
 .en-source a { text-decoration: underline; }
 .en-readmore { display: inline-block; margin: 8px 0 24px; padding: 10px 18px; border: 1px solid currentColor; font-family: Inter, sans-serif; font-size: 14px; text-transform: uppercase; }
 
-/* The reader's choice of categories, made on the Bangla site (internal/english/topics.go). */
+/* The reader's choice of categories, made here or on the Bangla site (internal/english/topics.go); "My Topics" in the header opens it. */
+.en-topics-link { color: #0a58a8 !important; }
 .en-topics-bar { background: #f2f6fb; border-bottom: 1px solid #dfe7f1; font-family: Inter, sans-serif; font-size: 14px; line-height: 1.5; }
 .en-topics-bar-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0; }
 .en-topics-bar b { font-weight: 700; }

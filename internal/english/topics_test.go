@@ -82,15 +82,32 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 			t.Errorf("cookies %q: on %v named %q", c.cookies, got.on(), got.names())
 		}
 	}
-	if !asksTopics(testContext("GET", "/en/", "")) || asksTopics(testContext("GET", "/en/", "ds_topics_en_asked=1")) ||
-		!asksTopics(testContext("GET", "/en/?from=bn", "ds_topics_en_asked=1")) || asksTopics(testContext("GET", "/en/?from=bn", "ds_topics_en=sports")) {
-		t.Errorf("asked: on a first visit, or one from the Bangla site with no choice made here")
+	for _, c := range []struct {
+		target, cookies string
+		asks            bool
+	}{
+		{"/en/", "", true},
+		{"/en/", "ds_topics_en_asked=1", false},
+		{"/en/", "ds_topics_en=sports", false},
+		{"/en/?from=bn", "ds_topics_en_asked=1", true},
+		{"/en/?from=bn", "ds_topics_en=sports; ds_topics_en_asked=1", true},
+		{"/en/?from=bn", "ds_topics_en=all; ds_topics=sports", true},
+	} {
+		if got := asksTopics(testContext("GET", c.target, c.cookies)); got != c.asks {
+			t.Errorf("%s with %q: asks %v (a first visit asks, and every one from the Bangla site)", c.target, c.cookies, got)
+		}
 	}
 	if got := here(testContext("GET", "/en/sports?from=bn&page=2", "")); got != "/en/sports?page=2" {
 		t.Errorf("here %q", got)
 	}
 	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation")); !got["sports"] || !got["youth"] || len(got) != 2 {
 		t.Errorf("a Bangla choice checks %v", got)
+	}
+	if got := chosenHere(testContext("GET", "/en/", "ds_topics_en=business%2Csports; ds_topics=opinion")); !got["business"] || !got["sports"] || len(got) != 2 {
+		t.Errorf("a choice made here checks %v", got)
+	}
+	if got := chosenHere(testContext("GET", "/en/", "ds_topics_en=all; ds_topics=sports")); len(got) != 0 {
+		t.Errorf("all the news, chosen here, checks %v", got)
 	}
 	if thousands(6599) != "6,599" || thousands(57) != "57" || thousands(1234567) != "1,234,567" {
 		t.Errorf("thousands")
@@ -145,9 +162,16 @@ func TestPagesShowTheChoice(t *testing.T) {
 	if !strings.Contains(mine, "Your topics: <b>Sports</b> — showing") {
 		t.Errorf("a choice made here is not said to be the Bangla site's")
 	}
-	plain := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all)})
+	plain := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "Here": "/en/"})
 	if strings.Contains(plain, "en-topics-bar") || strings.Contains(plain, "li:has(") || strings.Contains(plain, `class="en-topics-ask"`) {
 		t.Errorf("home with no choice changed")
+	}
+	// "My Topics" opens the choice from every page, choice or none, in the
+	// menu bar and in the menu on phones.
+	for name, page := range map[string]string{"with a choice": home, "with none": plain} {
+		if n := strings.Count(page, `<a href="/en/topics?next=%2fen%2f" class="en-topics-link">My Topics</a>`); n != 2 {
+			t.Errorf("home %s has %d My Topics links, want 2", name, n)
+		}
 	}
 	asked := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "AskTopics": true, "Here": "/en/",
 		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})

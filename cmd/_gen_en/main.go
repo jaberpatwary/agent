@@ -226,8 +226,12 @@ func main() {
 			panic("missing " + name)
 		}
 		clean(s)
+		// The reader's own choice of sections (internal/english/topics.go):
+		// "My Topics" before the e-paper, as পছন্দের বিষয় on the Bangla site.
+		s.Find(`.header-nav a[href="/epaper"]`).Parent().BeforeHtml(`<li class="!gap-0"><a href="@@TOPICS@@" class="en-topics-link">My Topics</a></li>`)
 		html := outer(s)
 		html = strings.ReplaceAll(html, "@@HEADER_NEWS@@", `{{ template "en_header_news" . }}`)
+		html = strings.ReplaceAll(html, "@@TOPICS@@", `/en/topics?next={{ .Here }}`)
 		html = replaceDates(html)
 		html = strings.ReplaceAll(html, "Powered by: RSI Lab", "Powered by: Jaber Patwary") // the footer credit, at the user's request
 		fmt.Fprintf(&chrome, "{{ define %q }}\n%s\n{{ end }}\n\n", name, html)
