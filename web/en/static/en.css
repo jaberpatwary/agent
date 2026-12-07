@@ -168,3 +168,5 @@ body.en-topics-open { overflow: hidden; }
 .en-topics-actions button.en-topics-later { background: #fff !important; color: #1f2937 !important; border: 1px solid #c9d2dd !important; }
 .en-topics-actions button.en-topics-later:hover { border-color: #6b7280 !important; }
 .en-topics-page { max-width: 760px; margin: 24px 0 48px; }
+.en-topics-page p.en-topics-skip { margin: 20px 0 0; font-family: Inter, sans-serif; font-size: 14px; }
+.en-topics-skip a { color: #6b7280; text-decoration: underline; text-underline-offset: 3px; }

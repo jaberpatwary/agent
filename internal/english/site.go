@@ -105,14 +105,15 @@ func (s *site) routes(r *gin.Engine) {
 
 func (s *site) render(c *gin.Context, code int, name string, data map[string]any) {
 	// The reader's choice (topics.go) holds on /en, not on the e-paper: the
-	// menu shows only its sections, a line names it; a first visit, or one
-	// from the Bangla site, with no choice made here asks for one.
+	// menu shows only its sections, a line names it; a first visit with no
+	// choice made here asks for one, in a box over the page (the front page
+	// and /en/topics ask on a page of their own).
 	var sc scope
 	path := c.Request.URL.Path
 	if strings.HasPrefix(path, "/en") {
 		sc = scopeOf(c)
 		data["Here"] = here(c)
-		if path != "/en/topics" && asksTopics(c) {
+		if path != "/en/topics" && data["Start"] == nil && asksTopics(c) {
 			data["AskTopics"] = true
 			data["TopicOptions"] = s.topicOptions(chosenHere(c))
 		}
@@ -169,6 +170,16 @@ func (s *site) stories(sc scope, section, sub string, limit int) []Article {
 // --- pages --------------------------------------------------------------------
 
 func (s *site) home(c *gin.Context) {
+	// The sections first, on a page of their own, when the reader comes
+	// from the Bangla site or into the portal by this page, and on a first
+	// visit (topics.go: asksFirst).
+	if asksFirst(c) {
+		s.startPage(c)
+		return
+	}
+	if c.Query("skip") != "" {
+		putAside(c)
+	}
 	all := s.latestIn(scopeOf(c), 200)
 	if len(all) == 0 {
 		s.render(c, http.StatusOK, "en_section.html", map[string]any{"Title": "News", "Empty": true})

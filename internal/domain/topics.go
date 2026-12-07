@@ -1,6 +1,10 @@
 package domain
 
-import "strings"
+import (
+	"net/http"
+	"net/url"
+	"strings"
+)
 
 // TopicsCookie keeps a reader's choice of categories ("পছন্দের বিষয়", made
 // on the Bangla portal's /topics): their keys, comma-separated, in the
@@ -21,6 +25,28 @@ const (
 // order.
 var TopicOrder = []string{"bangladesh", "international", "opinion", "sports", "business", "entertainment",
 	"lifestyle", "technology", "literature", "education", "environment", "explainer", "analysis"}
+
+// Entering tells whether a request comes into the site from outside it:
+// its address typed or a bookmark (the browser's Sec-Fetch-Site: none),
+// another site's link (cross-site, same-site); not from one of its own
+// pages (same-origin: a link of its own, the choice just saved). A browser
+// that does not say (plain http but localhost) is entering unless its
+// Referer is a page of this site. The front pages ask for the categories
+// first then.
+func Entering(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin":
+		return false
+	case "none", "cross-site", "same-site":
+		return true
+	}
+	ref := r.Header.Get("Referer")
+	if ref == "" {
+		return true
+	}
+	u, err := url.Parse(ref)
+	return err != nil || u.Host != r.Host
+}
 
 // ParseTopics reads a choice: known categories only, each once, in
 // TopicOrder.

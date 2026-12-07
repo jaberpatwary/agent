@@ -284,26 +284,66 @@ func thousands(n int64) string {
 	return s
 }
 
-// asksTopics tells whether a page asks the reader to choose: every time
-// they come from the Bangla site (its "English" link), the choice so far
-// checked; else on a first visit (no choice made here, no answer yet).
+// asksTopics tells whether a page asks the reader to choose, in a box over
+// it: a first visit (no choice made here, no answer yet), unless they went
+// on without choosing (?skip=1). The front page asks on a page of its own
+// (asksFirst).
 func asksTopics(c *gin.Context) bool {
-	if c.Query("from") == "bn" {
-		return true
-	}
 	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
+		return false
+	}
+	if c.Query("skip") != "" {
 		return false
 	}
 	_, err := c.Cookie(enTopicsAskedCookie)
 	return err != nil
 }
 
-// here is the page's address without the Bangla link's ?from=bn: the page
-// to come back to.
+// asksFirst tells whether the front page (/en/) asks for the sections
+// first, on a page of its own: every time the reader comes from the Bangla
+// site (its "English" link, ?from=bn) or into the portal by it (its address
+// typed, a bookmark, another site's link), their choice so far checked, and
+// on a first visit; not when they come from this portal's own pages (its
+// logo, the choice just saved). ?skip=1 shows the front page whatever.
+func asksFirst(c *gin.Context) bool {
+	if c.Query("skip") != "" {
+		return false
+	}
+	if c.Query("from") == "bn" || domain.Entering(c.Request) {
+		return true
+	}
+	return asksTopics(c)
+}
+
+// startPage asks for the sections at the front page's address, the choice
+// so far checked; saving shows the front page of those.
+func (s *site) startPage(c *gin.Context) {
+	s.render(c, http.StatusOK, "en_topics.html", map[string]any{
+		"TopicOptions": s.topicOptions(chosenHere(c)),
+		"Next":         "/en/",
+		"Start":        true,
+		"Canonical":    "/en/",
+	})
+}
+
+// putAside keeps the question put aside when the reader went on to the
+// front page without choosing (?skip=1), for a month, as "Later" does.
+func putAside(c *gin.Context) {
+	if _, err := c.Cookie(enTopicsAskedCookie); err == nil {
+		return
+	}
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(enTopicsAskedCookie, "1", 30*24*60*60, "/", "", secure, false)
+}
+
+// here is the page's address without the Bangla link's ?from=bn or the
+// start page's ?skip=1: the page to come back to.
 func here(c *gin.Context) string {
 	u := *c.Request.URL
 	q := u.Query()
 	q.Del("from")
+	q.Del("skip")
 	u.RawQuery = q.Encode()
 	return u.RequestURI()
 }

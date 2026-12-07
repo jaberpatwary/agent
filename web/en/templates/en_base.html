@@ -6,7 +6,7 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/en/static/swallow.css?v=1">
-  <link rel="stylesheet" href="/en/static/en.css?v=5">
+  <link rel="stylesheet" href="/en/static/en.css?v=6">
   {{ with .Canonical }}<link rel="canonical" href="{{ . }}">{{ end }}
   {{ with .TopicsCSS }}<style>{{ . }}</style>{{ end }}
 {{ end }}
@@ -43,13 +43,13 @@
 </div>
 {{ end }}
 
-{{/* Every visit from the Bangla site (the choice so far checked), or a first visit, asks which sections; "Later" puts it aside (the next visit from the Bangla site asks again). */}}
+{{/* A first visit asks which sections, in a box over the page (the front page asks on a page of its own: topics.go); "Later" puts it aside for a month. */}}
 {{ define "en_topics_ask" }}{{ if .AskTopics }}{{ with .TopicOptions }}
 <div class="en-topics-ask" data-en-topics-ask hidden>
   <div class="en-topics-box" role="dialog" aria-modal="true" aria-labelledby="en-topics-q">
     <h2 id="en-topics-q">Which news do you want to read?</h2>
     <p>Pick the sections you want: this site will show you only their news. To read all the English news, choose "Show all news". Your choice stays in this browser; change it any time with "My Topics" at the top.</p>
-    <form method="post" action="/en/topics">
+    <form method="post" action="/en/topics" autocomplete="off">
       <input type="hidden" name="next" value="{{ $.Here }}">
       {{ template "en_topics_checks" . }}
       <div class="en-topics-actions">
@@ -64,8 +64,6 @@
   (function () {
     var ask = document.querySelector('[data-en-topics-ask]');
     if (!ask) return;
-    // (The Bangla link's ?from=bn is not kept: a reload does not ask again.)
-    try { var u = new URL(location.href); if (u.searchParams.has('from')) { u.searchParams.delete('from'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) {}
     function close() {
       document.cookie = 'ds_topics_en_asked=1; max-age=2592000; path=/; SameSite=Lax';
       ask.hidden = true;

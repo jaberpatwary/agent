@@ -138,10 +138,10 @@ func (h *PublicHandler) topicOptions(t Topics, want string) []TopicOption {
 
 // withTopics gives a page the reader's choice (the menu and the line under
 // it show it) and, on a first visit, the question which categories they
-// want.
+// want (not when they went on without choosing: ?skip=1).
 func (h *PublicHandler) withTopics(c *gin.Context, t Topics, data gin.H) gin.H {
 	data["Topics"] = t
-	if !t.Any() {
+	if !t.Any() && c.Query("skip") == "" {
 		if _, err := c.Cookie(topicsAskedCookie); err != nil {
 			data["AskTopics"] = true
 			data["TopicOptions"] = h.topicOptions(t, "")
@@ -177,24 +177,45 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 // reader goes there (its "English" link).
 func (h *PublicHandler) StartPage(c *gin.Context) {
 	clearTopics(c)
-	h.startPage(c)
+	h.startPage(c, Topics{})
 }
 
-// asksFirst tells whether the front page asks for the categories first: a
-// first visit (no choice, the question not answered). ?skip=1 shows the
-// front page whatever: a browser that keeps no cookies is not stuck.
+// asksFirst tells whether the front page asks for the categories first, on
+// a page of its own: whenever the reader comes into the portal by it (its
+// address typed, a bookmark, another site's link), their choice so far
+// checked, and on a first visit (no choice, the question not answered);
+// not when they come from the portal's own pages (its logo, the choice
+// just saved). ?skip=1 shows the front page whatever: a browser that keeps
+// no cookies is not stuck.
 func asksFirst(c *gin.Context, t Topics) bool {
-	if t.Any() || c.Query("skip") != "" {
+	if c.Query("skip") != "" {
+		return false
+	}
+	if domain.Entering(c.Request) {
+		return true
+	}
+	if t.Any() {
 		return false
 	}
 	_, err := c.Cookie(topicsAskedCookie)
 	return err != nil
 }
 
-// startPage asks for the categories, none checked; saving shows the front
-// page of those.
-func (h *PublicHandler) startPage(c *gin.Context) {
-	t := Topics{}
+// putAside keeps the question put aside when the reader went on to the
+// front page without choosing (?skip=1), for a month, as the first visit's
+// "পরে" does: the portal's own pages do not ask again.
+func putAside(c *gin.Context) {
+	if _, err := c.Cookie(topicsAskedCookie); err == nil {
+		return
+	}
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(topicsAskedCookie, "1", 30*24*60*60, "/", "", secure, false)
+}
+
+// startPage asks for the categories, the choice t checked; saving shows the
+// front page of those.
+func (h *PublicHandler) startPage(c *gin.Context, t Topics) {
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
 		"TopicOptions": h.topicOptions(t, ""),

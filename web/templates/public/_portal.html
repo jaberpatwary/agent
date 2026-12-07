@@ -207,7 +207,7 @@
   <div class="ds-topics-box" role="dialog" aria-modal="true" aria-labelledby="ds-topics-q">
     <h2 id="ds-topics-q">কোন বিষয়ের খবর দেখতে চান?</h2>
     <p>যে বিষয়গুলো বাছবেন, এই পোর্টাল আপনাকে শুধু সেগুলোর খবর দেখাবে। পছন্দ থাকবে এই ব্রাউজারে, যেকোনো সময় বদলানো যাবে।</p>
-    <form method="post" action="/topics">
+    <form method="post" action="/topics" autocomplete="off">
       {{ template "topics_checks" . }}
       <div class="ds-topics-actions">
         <button type="submit" class="ds-topics-save">সংরক্ষণ করুন</button>

@@ -82,22 +82,47 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 			t.Errorf("cookies %q: on %v named %q", c.cookies, got.on(), got.names())
 		}
 	}
+	// A page asks in a box over it on a first visit only.
 	for _, c := range []struct {
 		target, cookies string
 		asks            bool
 	}{
-		{"/en/", "", true},
-		{"/en/", "ds_topics_en_asked=1", false},
-		{"/en/", "ds_topics_en=sports", false},
-		{"/en/?from=bn", "ds_topics_en_asked=1", true},
-		{"/en/?from=bn", "ds_topics_en=sports; ds_topics_en_asked=1", true},
-		{"/en/?from=bn", "ds_topics_en=all; ds_topics=sports", true},
+		{"/en/sports", "", true},
+		{"/en/sports", "ds_topics_en_asked=1", false},
+		{"/en/sports", "ds_topics_en=sports", false},
+		{"/en/?skip=1", "", false},
 	} {
 		if got := asksTopics(testContext("GET", c.target, c.cookies)); got != c.asks {
-			t.Errorf("%s with %q: asks %v (a first visit asks, and every one from the Bangla site)", c.target, c.cookies, got)
+			t.Errorf("%s with %q: asks %v", c.target, c.cookies, got)
+		}
+	}
+	// The front page asks on a page of its own every time the reader comes
+	// from the Bangla site or into the portal by it, and on a first visit;
+	// not from this portal's own pages once answered, nor with ?skip=1.
+	for _, c := range []struct {
+		target, cookies, site string
+		asks                  bool
+	}{
+		{"/en/?from=bn", "ds_topics_en=sports; ds_topics_en_asked=1", "same-origin", true},
+		{"/en/?from=bn", "ds_topics_en=all; ds_topics=sports", "same-origin", true},
+		{"/en/", "ds_topics_en=sports; ds_topics_en_asked=1", "none", true},
+		{"/en/", "ds_topics_en=sports; ds_topics_en_asked=1", "cross-site", true},
+		{"/en/", "ds_topics_en=sports; ds_topics_en_asked=1", "same-origin", false},
+		{"/en/", "ds_topics_en_asked=1", "same-origin", false},
+		{"/en/", "ds_topics=sports", "same-origin", true},
+		{"/en/?skip=1", "", "none", false},
+		{"/en/?skip=1&from=bn", "", "same-origin", false},
+	} {
+		ctx := testContext("GET", c.target, c.cookies)
+		ctx.Request.Header.Set("Sec-Fetch-Site", c.site)
+		if got := asksFirst(ctx); got != c.asks {
+			t.Errorf("front page %s with %q, Sec-Fetch-Site %q: asks %v", c.target, c.cookies, c.site, got)
 		}
 	}
 	if got := here(testContext("GET", "/en/sports?from=bn&page=2", "")); got != "/en/sports?page=2" {
+		t.Errorf("here %q", got)
+	}
+	if got := here(testContext("GET", "/en/?skip=1", "")); got != "/en/" {
 		t.Errorf("here %q", got)
 	}
 	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation")); !got["sports"] || !got["youth"] || len(got) != 2 {
@@ -181,8 +206,21 @@ func TestPagesShowTheChoice(t *testing.T) {
 		}
 	}
 	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports", "TopicOptions": []TopicOption{{Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
-	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) {
+	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) || !strings.Contains(page, "noindex") {
 		t.Errorf("the choosing page lacks its form")
+	}
+	// The front page's own page of the sections: asked first, the choice so
+	// far checked, a way on without choosing.
+	start := draw(t, "en_topics.html", map[string]any{"Start": true, "Next": "/en/", "Topics": "Sports", "Here": "/en/",
+		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
+	for _, want := range []string{"<h1 class=\"section-title\">Which news do you want to read?</h1>", `value="sports" checked`, `name="next" value="/en/"`,
+		`href="/en/?skip=1">Keep my topics and go to the front page`, `autocomplete="off"`, `class="en-topics-link">My Topics`} {
+		if !strings.Contains(start, want) {
+			t.Errorf("the start page lacks %q", want)
+		}
+	}
+	if strings.Contains(start, "noindex") {
+		t.Errorf("the start page, the front page's own address, is kept out of search")
 	}
 	sec, _ := findSection("opinion")
 	out := draw(t, "en_section.html", map[string]any{"Title": "Opinion", "Href": "/en/opinion", "Section": sec, "NotChosen": true})

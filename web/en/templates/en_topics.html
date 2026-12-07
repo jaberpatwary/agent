@@ -2,19 +2,23 @@
 <html lang="en" dir="ltr">
 <head>
   {{ template "en_head" . }}
-  <title>Your topics | The Daily Star</title>
-  <meta name="robots" content="noindex">
+  <title>{{ if .Start }}Which news do you want to read?{{ else }}Your topics{{ end }} | The Daily Star</title>
+  {{ if not .Start }}<meta name="robots" content="noindex">{{ end }}{{/* (the start page is the front page's own address) */}}
 </head>
 <body class="path-taxonomy">
 <div class="page-wrapper dialog-off-canvas-main-canvas">
   {{ template "en_top" . }}
   <main role="main" class="main" id="main-content">
     <div class="news-section section-spacer mt-5"><div class="row"><div class="column small-12">
-      <div class="section-title-wrapper"><h1 class="section-title">Your topics</h1></div>
+      <div class="section-title-wrapper"><h1 class="section-title">{{ if .Start }}Which news do you want to read?{{ else }}Your topics{{ end }}</h1></div>
       <div class="en-topics-page">
+        {{ if .Start }}
+        <p>Pick the sections you want first: the English portal will show you only their news. To read all the English news, choose "Show all news". Your choice stays in this browser; change it any time with "My Topics" at the top. No sign-in is needed.</p>
+        {{ else }}
         <p>Pick the sections you want: this site will show you only their news, on the front page, in Today's News, in search and beside every story. With none picked, it shows all the news. Your choice stays in this browser; no sign-in is needed. (A choice made on the Bangla site holds here until you make one here.)</p>
+        {{ end }}
         {{ with .TopicOptions }}
-        <form method="post" action="/en/topics">
+        <form method="post" action="/en/topics" autocomplete="off">
           <input type="hidden" name="next" value="{{ $.Next }}">
           {{ template "en_topics_checks" . }}
           <div class="en-topics-actions">
@@ -22,8 +26,9 @@
             <button type="submit" name="all" value="1" class="en-topics-later">Show all news</button>
           </div>
         </form>
+        {{ if $.Start }}<p class="en-topics-skip"><a href="/en/?skip=1">{{ if $.Topics }}Keep my topics and go to the front page{{ else }}Go to the front page without choosing{{ end }}</a></p>{{ end }}
         {{ else }}
-        <p class="ds-empty">No stories yet. <a href="/en/">Back to the front page</a></p>
+        <p class="ds-empty">No stories yet. <a href="/en/?skip=1">Back to the front page</a></p>
         {{ end }}
       </div>
     </div></div></div>

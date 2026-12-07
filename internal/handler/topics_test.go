@@ -95,31 +95,65 @@ func TestStartOver(t *testing.T) {
 	}
 }
 
-// The front page asks for the categories first on a first visit only: not
-// with a choice, nor once the question is answered, nor with ?skip=1.
+// The front page asks for the categories first whenever the reader comes
+// into the portal by it (its address typed, a bookmark, another site's
+// link) and on a first visit; not from the portal's own pages once a
+// choice is made or the question answered, nor with ?skip=1.
 func TestFrontPageAsksFirst(t *testing.T) {
 	for _, c := range []struct {
-		target, cookies string
-		asks            bool
+		target, cookies, site, referer string
+		asks                           bool
 	}{
-		{"/", "", true},
-		{"/", "ds_topics=sports", false},
-		{"/", "ds_topics_asked=1", false},
-		{"/?skip=1", "", false},
-		{"/", "ds_topics_en=sports", true},
+		{"/", "", "", "", true},
+		{"/", "ds_topics=sports", "none", "", true},
+		{"/", "ds_topics=sports", "cross-site", "", true},
+		{"/", "ds_topics=sports", "same-site", "", true},
+		{"/", "ds_topics=sports", "same-origin", "", false},
+		{"/", "ds_topics_asked=1", "same-origin", "", false},
+		{"/", "", "same-origin", "", true},
+		{"/", "ds_topics_en=sports", "same-origin", "", true},
+		{"/", "ds_topics=sports", "", "http://localhost:8082/news/1", false},
+		{"/", "ds_topics=sports", "", "https://www.google.com/", true},
+		{"/", "ds_topics=sports", "", "", true},
+		{"/?skip=1", "", "none", "", false},
 	} {
 		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 		ctx.Request = httptest.NewRequest("GET", "http://localhost:8082"+c.target, nil)
 		if c.cookies != "" {
 			ctx.Request.Header.Set("Cookie", c.cookies)
 		}
+		if c.site != "" {
+			ctx.Request.Header.Set("Sec-Fetch-Site", c.site)
+		}
+		if c.referer != "" {
+			ctx.Request.Header.Set("Referer", c.referer)
+		}
 		if got := asksFirst(ctx, topicsOf(ctx)); got != c.asks {
-			t.Errorf("%s with %q: asks %v", c.target, c.cookies, got)
+			t.Errorf("%s with %q, Sec-Fetch-Site %q, Referer %q: asks %v", c.target, c.cookies, c.site, c.referer, got)
 		}
 	}
 	page := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}}})
-	if !strings.Contains(page, `href="/?skip=1"`) {
-		t.Errorf("the start page has no way to the front page without choosing")
+	if !strings.Contains(page, `href="/?skip=1">না বেছে প্রথম পাতায় যান`) || strings.Contains(page, "noindex") {
+		t.Errorf("the start page has no way to the front page without choosing, or is kept out of search")
+	}
+	again := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "Topics": parseTopics("sports"),
+		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22, Chosen: true}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
+	for _, want := range []string{`value="sports" checked`, "আগের পছন্দ নিয়েই প্রথম পাতায় যান", `autocomplete="off"`} {
+		if !strings.Contains(again, want) {
+			t.Errorf("the start page, a choice made before, lacks %q", want)
+		}
+	}
+	// Going on without choosing puts the question aside: the portal's own
+	// pages do not ask again.
+	w := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(w)
+	ctx.Request = httptest.NewRequest("GET", "http://localhost:8082/?skip=1", nil)
+	putAside(ctx)
+	if got := w.Header().Get("Set-Cookie"); !strings.Contains(got, "ds_topics_asked=1;") {
+		t.Errorf("skip set %q", got)
+	}
+	if data := (&PublicHandler{}).withTopics(ctx, Topics{}, gin.H{}); data["AskTopics"] != nil {
+		t.Errorf("the front page reached by skipping asks again")
 	}
 }
 
