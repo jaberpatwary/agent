@@ -166,11 +166,11 @@ func (sc scope) names() string {
 // --- the choice made here -------------------------------------------------------
 
 // A reader of the English portal chooses among its own sections, as one of
-// the Bangla portal among its categories: on a first visit, and whenever
-// they come over from the Bangla site (its "English" link, ?from=bn) with
-// no choice made here, they are asked (a Bangla choice checks its
-// sections); /en/topics changes it. It holds here before the Bangla one;
-// "all" shows every story here, whatever was chosen there.
+// the Bangla portal among its categories: the front page asks (asksFirst),
+// nothing checked but what was chosen here; /en/topics changes it. A
+// section chosen stands for its own stories only. The choice holds here
+// before the Bangla one; "all" shows every story here, whatever was chosen
+// there.
 const (
 	enTopicsCookie      = domain.TopicsEnCookie      // the chosen sections, comma-separated, or "all"
 	enTopicsAskedCookie = domain.TopicsEnAskedCookie // the first visit's question answered or put aside
@@ -180,19 +180,6 @@ const (
 
 // enTopicOrder is the sections a reader may choose here, in the menu's order.
 var enTopicOrder = []string{"news", "opinion", "business", "sports", "lifestyle", "culture", "slow-reads", "youth", "ds"}
-
-// enPairs is what a section chosen here stands for: its stories, and those
-// its page shows besides (the youth page education news, Ds+ slow reads:
-// site.stories).
-func enPairs(sec string) []pair {
-	switch sec {
-	case "youth":
-		return []pair{{"youth", ""}, {"news", "education"}}
-	case "ds":
-		return []pair{{"ds", ""}, {"slow-reads", ""}}
-	}
-	return []pair{{sec, ""}}
-}
 
 // parseEnTopics reads a choice made here: known sections only, each once, in
 // the menu's order.
@@ -210,34 +197,26 @@ func parseEnTopics(raw string) []string {
 	return out
 }
 
+// newEnScope is a choice made here: each section its own stories only (not
+// those its page shows besides, as the youth page education news: the
+// reader chose that section).
 func newEnScope(raw string) scope {
 	sc := scope{here: true}
 	for _, k := range parseEnTopics(raw) {
 		sc.keys = append(sc.keys, k)
-		sc.pairs = append(sc.pairs, enPairs(k)...)
+		sc.pairs = append(sc.pairs, pair{k, ""})
 	}
 	return sc
 }
 
-// bnSection is the section here a Bangla category is mostly found in: a
-// Bangla choice checks them when the reader is asked here.
-var bnSection = map[string]string{"bangladesh": "news", "international": "news", "opinion": "opinion", "sports": "sports",
-	"business": "business", "entertainment": "culture", "lifestyle": "lifestyle", "technology": "news", "literature": "culture",
-	"education": "youth", "environment": "news", "explainer": "slow-reads", "analysis": "slow-reads"}
-
 // chosenHere are the sections to check when the reader is asked: those
-// chosen here (none for all the news), else those of their Bangla choice.
+// chosen here, none for all the news. A Bangla choice checks none: the
+// reader picks this portal's sections themselves.
 func chosenHere(c *gin.Context) map[string]bool {
 	out := map[string]bool{}
-	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
+	if raw, err := c.Cookie(enTopicsCookie); err == nil {
 		for _, k := range parseEnTopics(raw) {
 			out[k] = true
-		}
-		return out
-	}
-	if raw, err := c.Cookie(domain.TopicsCookie); err == nil {
-		for _, k := range domain.ParseTopics(raw) {
-			out[bnSection[k]] = true
 		}
 	}
 	return out

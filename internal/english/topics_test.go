@@ -63,8 +63,15 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 	if !sc.here || sc.names() != "Sports, Youth" {
 		t.Fatalf("choice %v named %q", sc.keys, sc.names())
 	}
-	if !sc.allows("sports", "football") || !sc.allows("news", "education") || sc.allows("news", "politics") {
-		t.Errorf("youth stands for its page's stories (education news), sports for all sports")
+	if !sc.allows("sports", "football") || !sc.allows("youth", "campus-life") || sc.allows("news", "education") || sc.allows("news", "politics") || sc.allowsSection("news") {
+		t.Errorf("a section chosen here stands for its own stories only: youth for no news, sports for all sports")
+	}
+	loadMenuLinks("../../web/en/templates")
+	youth := string(newEnScope("youth").hideCSS())
+	for _, href := range []string{"/en/news", "/en/news/education", "/en/culture"} {
+		if !strings.Contains(youth, `li:has(> a[href="`+href+`"])`) {
+			t.Errorf("Youth chosen, the menu shows %s", href)
+		}
 	}
 	for _, c := range []struct {
 		cookies string
@@ -125,8 +132,8 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 	if got := here(testContext("GET", "/en/?skip=1", "")); got != "/en/" {
 		t.Errorf("here %q", got)
 	}
-	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation")); !got["sports"] || !got["youth"] || len(got) != 2 {
-		t.Errorf("a Bangla choice checks %v", got)
+	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation%2Centertainment")); len(got) != 0 {
+		t.Errorf("a Bangla choice checks %v here: the reader picks this portal's sections themselves", got)
 	}
 	if got := chosenHere(testContext("GET", "/en/", "ds_topics_en=business%2Csports; ds_topics=opinion")); !got["business"] || !got["sports"] || len(got) != 2 {
 		t.Errorf("a choice made here checks %v", got)
