@@ -60,13 +60,15 @@ func TestTopicsInMenu(t *testing.T) {
 			t.Errorf("first visit lacks %q", want)
 		}
 	}
-	page := render(t, "topics.html", gin.H{"Topics": parseTopics("sports"), "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 3, Chosen: true}}})
-	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) {
-		t.Errorf("the choosing page lacks its form")
+	// The choosing page checks nothing, not the choice so far either: the
+	// reader picks every time.
+	page := render(t, "topics.html", gin.H{"Topics": parseTopics("sports"), "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 3}}})
+	if !strings.Contains(page, `name="cat" value="sports"`) || !strings.Contains(page, `name="all"`) || strings.Contains(page, " checked") {
+		t.Errorf("the choosing page lacks its form, or checks a category")
 	}
 	not := render(t, "index.html", gin.H{"NotChosen": true, "Category": "opinion", "Topics": parseTopics("sports"), "Page": 1})
-	if !strings.Contains(not, `/topics?add=opinion`) {
-		t.Errorf("a category outside the choice does not offer to add it")
+	if !strings.Contains(not, `href="/topics?next=%2f%3fcategory%3dopinion">পছন্দ বদলান`) {
+		t.Errorf("a category outside the choice does not offer to change it, and come back")
 	}
 }
 
@@ -161,11 +163,14 @@ func TestFrontPageAsksFirst(t *testing.T) {
 		t.Errorf("the start page has no way to the front page without choosing, or is kept out of search")
 	}
 	again := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "Topics": parseTopics("sports"),
-		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22, Chosen: true}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
-	for _, want := range []string{`value="sports" checked`, "আগের পছন্দ নিয়েই প্রথম পাতায় যান", `autocomplete="off"`} {
+		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
+	for _, want := range []string{"আগের পছন্দ নিয়েই প্রথম পাতায় যান", `autocomplete="off"`} {
 		if !strings.Contains(again, want) {
 			t.Errorf("the start page, a choice made before, lacks %q", want)
 		}
+	}
+	if strings.Contains(again, " checked") {
+		t.Errorf("the start page checks the choice made before")
 	}
 	// Going on without choosing puts the question aside: the portal's own
 	// pages do not ask again.

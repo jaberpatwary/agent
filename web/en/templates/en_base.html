@@ -35,10 +35,10 @@
 </div>
 {{ end }}{{ end }}
 
-{{/* The sections to choose from, checked as chosen. */}}
+{{/* The sections to choose from, none checked: the reader picks them every time. */}}
 {{ define "en_topics_checks" }}
 <div class="en-topics-grid">
-  {{ range . }}<label class="en-topic"><input type="checkbox" name="sec" value="{{ .Key }}"{{ if .Chosen }} checked{{ end }}><span>{{ .Label }}</span><small>{{ .Count }} stories</small></label>
+  {{ range . }}<label class="en-topic"><input type="checkbox" name="sec" value="{{ .Key }}"><span>{{ .Label }}</span><small>{{ .Count }} stories</small></label>
   {{ end }}
 </div>
 {{ end }}

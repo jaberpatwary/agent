@@ -103,17 +103,17 @@ func topicNames(t any) string {
 	return strings.Join(names, ", ")
 }
 
-// TopicOption is a category the reader may choose.
+// TopicOption is a category the reader may choose. None is checked when
+// they are asked: they pick every time (the line under the menu names the
+// choice so far).
 type TopicOption struct {
 	Key, Label string
 	Stories    int64
-	Chosen     bool
 }
 
 // topicOptions are the categories a reader may choose: those with published
-// stories (a chosen one stays, should it have none now), in topicOrder. The
-// counts are read again every ten minutes.
-func (h *PublicHandler) topicOptions(t Topics, want string) []TopicOption {
+// stories, in topicOrder. The counts are read again every ten minutes.
+func (h *PublicHandler) topicOptions() []TopicOption {
 	h.topicMu.Lock()
 	if h.topicCounts == nil || time.Since(h.topicAt) > 10*time.Minute {
 		counts := map[string]int64{}
@@ -128,9 +128,8 @@ func (h *PublicHandler) topicOptions(t Topics, want string) []TopicOption {
 	h.topicMu.Unlock()
 	var out []TopicOption
 	for _, k := range topicOrder {
-		chosen := (t.Any() && t.Shows(k)) || k == want
-		if counts[k] > 0 || chosen {
-			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k], Chosen: chosen})
+		if counts[k] > 0 {
+			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k]})
 		}
 	}
 	return out
@@ -144,27 +143,24 @@ func (h *PublicHandler) withTopics(c *gin.Context, t Topics, data gin.H) gin.H {
 	if !t.Any() && c.Query("skip") == "" {
 		if _, err := c.Cookie(topicsAskedCookie); err != nil {
 			data["AskTopics"] = true
-			data["TopicOptions"] = h.topicOptions(t, "")
+			data["TopicOptions"] = h.topicOptions()
 		}
 	}
 	return data
 }
 
 // TopicsPage is where a reader chooses their categories (GET /topics;
-// ?add= checks one more: a category page outside the choice links here).
+// ?next= the page to go back to: a category page outside the choice links
+// here).
 func (h *PublicHandler) TopicsPage(c *gin.Context) {
 	t := topicsOf(c)
-	want := ""
-	if k := c.Query("add"); parseTopics(k).Any() {
-		want = k
-	}
 	next := ""
 	if n := c.Query("next"); n != "" {
-		next = localPath(n) // (the page to go back to: the English portal's line links here)
+		next = localPath(n)
 	}
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
-		"TopicOptions": h.topicOptions(t, want),
+		"TopicOptions": h.topicOptions(),
 		"HeaderNews":   h.headerNews(t),
 		"Category":     "__topics",
 		"Next":         next,
@@ -182,8 +178,8 @@ func (h *PublicHandler) StartPage(c *gin.Context) {
 
 // asksFirst tells whether the front page asks for the categories first, on
 // a page of its own: whenever the reader comes into the portal by it (its
-// address typed, a bookmark, another site's link), their choice so far
-// checked, and on a first visit (no choice, the question not answered);
+// address typed, a bookmark, another site's link), and on a first visit
+// (no choice, the question not answered);
 // not when they come from the portal's own pages (its logo, the choice
 // just saved). ?skip=1 shows the front page whatever: a browser that keeps
 // no cookies is not stuck.
@@ -213,12 +209,12 @@ func putAside(c *gin.Context) {
 	c.SetCookie(topicsAskedCookie, "1", 30*24*60*60, "/", "", secure, false)
 }
 
-// startPage asks for the categories, the choice t checked; saving shows the
-// front page of those.
+// startPage asks for the categories, none checked (a way on keeps the
+// choice t); saving shows the front page of those.
 func (h *PublicHandler) startPage(c *gin.Context, t Topics) {
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
-		"TopicOptions": h.topicOptions(t, ""),
+		"TopicOptions": h.topicOptions(),
 		"HeaderNews":   h.headerNews(t),
 		"Category":     "__topics",
 		"Next":         "/",

@@ -167,7 +167,7 @@ func (sc scope) names() string {
 
 // A reader of the English portal chooses among its own sections, as one of
 // the Bangla portal among its categories: the front page asks (asksFirst),
-// nothing checked but what was chosen here; /en/topics changes it. A
+// nothing checked; /en/topics changes it. A
 // section chosen stands for its own stories only. The choice holds here
 // before the Bangla one; "all" shows every story here, whatever was chosen
 // there.
@@ -209,29 +209,17 @@ func newEnScope(raw string) scope {
 	return sc
 }
 
-// chosenHere are the sections to check when the reader is asked: those
-// chosen here, none for all the news. A Bangla choice checks none: the
-// reader picks this portal's sections themselves.
-func chosenHere(c *gin.Context) map[string]bool {
-	out := map[string]bool{}
-	if raw, err := c.Cookie(enTopicsCookie); err == nil {
-		for _, k := range parseEnTopics(raw) {
-			out[k] = true
-		}
-	}
-	return out
-}
-
-// TopicOption is a section a reader may choose here.
+// TopicOption is a section a reader may choose here. None is checked when
+// they are asked: they pick every time (the line under the menu names the
+// choice so far).
 type TopicOption struct {
 	Key, Label, Count string
-	Chosen            bool
 }
 
 // topicOptions are the sections with stories of their own (Ds+ has none: its
-// page shows slow reads), a checked one besides, in the menu's order, each
-// with the stories it would show; counted again every ten minutes.
-func (s *site) topicOptions(chosen map[string]bool) []TopicOption {
+// page shows slow reads), in the menu's order, each with the stories it
+// would show; counted again every ten minutes.
+func (s *site) topicOptions() []TopicOption {
 	s.topicMu.Lock()
 	if s.topicCounts == nil || time.Since(s.topicAt) > 10*time.Minute {
 		counts := map[string]int64{}
@@ -247,8 +235,8 @@ func (s *site) topicOptions(chosen map[string]bool) []TopicOption {
 	s.topicMu.Unlock()
 	var out []TopicOption
 	for _, k := range enTopicOrder {
-		if counts["own:"+k] > 0 || chosen[k] {
-			out = append(out, TopicOption{Key: k, Label: sectionLabel(k), Count: thousands(counts[k]), Chosen: chosen[k]})
+		if counts["own:"+k] > 0 {
+			out = append(out, TopicOption{Key: k, Label: sectionLabel(k), Count: thousands(counts[k])})
 		}
 	}
 	return out
@@ -281,8 +269,8 @@ func asksTopics(c *gin.Context) bool {
 // asksFirst tells whether the front page (/en/) asks for the sections
 // first, on a page of its own: every time the reader comes from the Bangla
 // site (its "English" link, ?from=bn) or into the portal by it (its address
-// typed, a bookmark, another site's link), their choice so far checked, and
-// on a first visit; not when they come from this portal's own pages (its
+// typed, a bookmark, another site's link), and on a first visit; not when
+// they come from this portal's own pages (its
 // logo, the choice just saved). ?skip=1 shows the front page whatever.
 func asksFirst(c *gin.Context) bool {
 	if c.Query("skip") != "" {
@@ -294,11 +282,12 @@ func asksFirst(c *gin.Context) bool {
 	return asksTopics(c)
 }
 
-// startPage asks for the sections at the front page's address, the choice
-// so far checked; saving shows the front page of those.
+// startPage asks for the sections at the front page's address, none
+// checked (a way on keeps the choice so far); saving shows the front page
+// of those.
 func (s *site) startPage(c *gin.Context) {
 	s.render(c, http.StatusOK, "en_topics.html", map[string]any{
-		"TopicOptions": s.topicOptions(chosenHere(c)),
+		"TopicOptions": s.topicOptions(),
 		"Next":         "/en/",
 		"Start":        true,
 		"Canonical":    "/en/",
@@ -335,7 +324,7 @@ func (s *site) topicsPage(c *gin.Context) {
 		next = "/en/" // "My Topics" on this page itself
 	}
 	s.render(c, http.StatusOK, "en_topics.html", map[string]any{
-		"TopicOptions": s.topicOptions(chosenHere(c)),
+		"TopicOptions": s.topicOptions(),
 		"Next":         next,
 		"Canonical":    "/en/topics",
 	})

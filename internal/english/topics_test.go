@@ -148,15 +148,6 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 	if got := here(testContext("GET", "/en/?skip=1", "")); got != "/en/" {
 		t.Errorf("here %q", got)
 	}
-	if got := chosenHere(testContext("GET", "/en/", "ds_topics=sports%2Ceducation%2Centertainment")); len(got) != 0 {
-		t.Errorf("a Bangla choice checks %v here: the reader picks this portal's sections themselves", got)
-	}
-	if got := chosenHere(testContext("GET", "/en/", "ds_topics_en=business%2Csports; ds_topics=opinion")); !got["business"] || !got["sports"] || len(got) != 2 {
-		t.Errorf("a choice made here checks %v", got)
-	}
-	if got := chosenHere(testContext("GET", "/en/", "ds_topics_en=all; ds_topics=sports")); len(got) != 0 {
-		t.Errorf("all the news, chosen here, checks %v", got)
-	}
 	if thousands(6599) != "6,599" || thousands(57) != "57" || thousands(1234567) != "1,234,567" {
 		t.Errorf("thousands")
 	}
@@ -222,21 +213,26 @@ func TestPagesShowTheChoice(t *testing.T) {
 		}
 	}
 	asked := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all), "AskTopics": true, "Here": "/en/",
-		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
-	for _, want := range []string{`class="en-topics-ask"`, `name="sec" value="news"`, `value="sports" checked`, "6,599 stories", "data-en-topics-later", "Which news do you want to read?", `name="all" value="1" class="en-topics-later">Show all news`} {
+		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868"}}})
+	for _, want := range []string{`class="en-topics-ask"`, `name="sec" value="news"`, `name="sec" value="sports"`, "6,599 stories", "data-en-topics-later", "Which news do you want to read?", `name="all" value="1" class="en-topics-later">Show all news`} {
 		if !strings.Contains(asked, want) {
 			t.Errorf("first visit lacks %q", want)
 		}
 	}
-	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports", "TopicOptions": []TopicOption{{Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
-	if !strings.Contains(page, `value="sports" checked`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) || !strings.Contains(page, "noindex") {
+	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports", "TopicOptions": []TopicOption{{Key: "sports", Label: "Sports", Count: "868"}}})
+	if !strings.Contains(page, `name="sec" value="sports"`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) || !strings.Contains(page, "noindex") {
 		t.Errorf("the choosing page lacks its form")
 	}
-	// The front page's own page of the sections: asked first, the choice so
-	// far checked, a way on without choosing.
+	// The front page's own page of the sections: asked first, nothing
+	// checked (the reader picks every time), a way on keeping the choice.
 	start := draw(t, "en_topics.html", map[string]any{"Start": true, "Next": "/en/", "Topics": "Sports", "Here": "/en/",
-		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
-	for _, want := range []string{"<h1 class=\"section-title\">Which news do you want to read?</h1>", `value="sports" checked`, `name="next" value="/en/"`,
+		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868"}}})
+	for name, p := range map[string]string{"the first visit's question": asked, "the choosing page": page, "the start page": start} {
+		if strings.Contains(p, " checked") {
+			t.Errorf("%s checks a section", name)
+		}
+	}
+	for _, want := range []string{"<h1 class=\"section-title\">Which news do you want to read?</h1>", `name="sec" value="sports"`, `name="next" value="/en/"`,
 		`href="/en/?skip=1">Keep my topics and go to the front page`, `autocomplete="off"`, `class="en-topics-link">My Topics`} {
 		if !strings.Contains(start, want) {
 			t.Errorf("the start page lacks %q", want)
