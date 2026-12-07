@@ -126,6 +126,22 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 			t.Errorf("front page %s with %q, Sec-Fetch-Site %q: asks %v", c.target, c.cookies, c.site, got)
 		}
 	}
+	// (a service worker's fetch of the page for the browser: its Referer says)
+	for _, c := range []struct {
+		referer string
+		asks    bool
+	}{{"", true}, {"http://localhost:8082/en/sports", false}} {
+		ctx := testContext("GET", "/en/", "ds_topics_en=sports; ds_topics_en_asked=1")
+		ctx.Request.Header.Set("Sec-Fetch-Site", "same-origin")
+		ctx.Request.Header.Set("Sec-Fetch-Mode", "navigate")
+		ctx.Request.Header.Set("Sec-Fetch-Dest", "empty")
+		if c.referer != "" {
+			ctx.Request.Header.Set("Referer", c.referer)
+		}
+		if got := asksFirst(ctx); got != c.asks {
+			t.Errorf("front page by a service worker, Referer %q: asks %v", c.referer, got)
+		}
+	}
 	if got := here(testContext("GET", "/en/sports?from=bn&page=2", "")); got != "/en/sports?page=2" {
 		t.Errorf("here %q", got)
 	}

@@ -132,6 +132,30 @@ func TestFrontPageAsksFirst(t *testing.T) {
 			t.Errorf("%s with %q, Sec-Fetch-Site %q, Referer %q: asks %v", c.target, c.cookies, c.site, c.referer, got)
 		}
 	}
+	// A service worker that fetches the page for the browser
+	// (fetch(event.request)) sends it as its own: same-origin, Sec-Fetch-Dest
+	// empty, whatever the reader did; the Referer is still the browser's.
+	for _, c := range []struct {
+		referer string
+		asks    bool
+	}{
+		{"", true},                              // the address typed, a bookmark
+		{"https://www.google.com/", true},       // another site's link
+		{"http://localhost:8082/topics", false}, // the choice just saved, a link of its own, a reload
+	} {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest("GET", "http://localhost:8082/", nil)
+		ctx.Request.Header.Set("Cookie", "ds_topics=sports; ds_topics_asked=1")
+		ctx.Request.Header.Set("Sec-Fetch-Site", "same-origin")
+		ctx.Request.Header.Set("Sec-Fetch-Mode", "navigate")
+		ctx.Request.Header.Set("Sec-Fetch-Dest", "empty")
+		if c.referer != "" {
+			ctx.Request.Header.Set("Referer", c.referer)
+		}
+		if got := asksFirst(ctx, topicsOf(ctx)); got != c.asks {
+			t.Errorf("by a service worker, Referer %q: asks %v", c.referer, got)
+		}
+	}
 	page := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}}})
 	if !strings.Contains(page, `href="/?skip=1">না বেছে প্রথম পাতায় যান`) || strings.Contains(page, "noindex") {
 		t.Errorf("the start page has no way to the front page without choosing, or is kept out of search")

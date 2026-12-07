@@ -31,10 +31,18 @@ var TopicOrder = []string{"bangladesh", "international", "opinion", "sports", "b
 // another site's link (cross-site, same-site); not from one of its own
 // pages (same-origin: a link of its own, the choice just saved). A browser
 // that does not say (plain http but localhost) is entering unless its
-// Referer is a page of this site. The front pages ask for the categories
+// Referer is a page of this site; so is a page a service worker fetched
+// for the browser (fetch(event.request), as this site's own did before it
+// took navigation preload: web/static/sw.js), which comes as the worker's
+// own request (same-origin, Sec-Fetch-Dest empty) whatever the reader did,
+// the Referer still the browser's. The front pages ask for the categories
 // first then.
 func Entering(r *http.Request) bool {
-	switch r.Header.Get("Sec-Fetch-Site") {
+	site := r.Header.Get("Sec-Fetch-Site")
+	if r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "empty" {
+		site = "" // a service worker's: its Referer says
+	}
+	switch site {
 	case "same-origin":
 		return false
 	case "none", "cross-site", "same-site":

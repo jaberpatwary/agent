@@ -1,8 +1,11 @@
 /* Service worker: makes the site installable and readable offline.
    - static assets and cached photos: cache first
-   - pages: network first, falling back to the last cached copy when offline
+   - pages: network first (by navigation preload: the request reaches the
+     site as the browser sent it, its Sec-Fetch-Site "none" for an address
+     typed, so the front pages know a reader coming in: domain.Entering),
+     falling back to the last cached copy when offline
    - admin, API and anything non-GET is never cached */
-const VERSION = 'ds-v2';
+const VERSION = 'ds-v3';
 const STATIC = VERSION + '-static';
 const PAGES = VERSION + '-pages';
 const PRECACHE = ['/', '/saved', '/static/ds/swallow.css?v=1', '/static/ds/logo.css?v=1', '/static/ds/extra.css?v=13', '/static/ds/logo.png', '/manifest.webmanifest'];
@@ -15,6 +18,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then(() => self.registration.navigationPreload && self.registration.navigationPreload.enable())
       .then(() => self.clients.claim())
   );
 });
@@ -38,7 +42,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).then((res) => {
+      Promise.resolve(event.preloadResponse).then((pre) => pre || fetch(req)).then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(PAGES).then((c) => c.put(req, copy)); }
         return res;
       }).catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
