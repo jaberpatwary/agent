@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -148,6 +149,33 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 	if got := here(testContext("GET", "/en/?skip=1", "")); got != "/en/" {
 		t.Errorf("here %q", got)
 	}
+	if got := chosenHere(testContext("GET", "/en/topics", "ds_topics=sports%2Ceducation%2Centertainment")); len(got) != 0 {
+		t.Errorf("a Bangla choice checks %v here: the reader picks this portal's sections themselves", got)
+	}
+	if got := chosenHere(testContext("GET", "/en/topics", "ds_topics_en=business%2Csports; ds_topics=opinion")); !got["business"] || !got["sports"] || len(got) != 2 {
+		t.Errorf("a choice made here checks %v", got)
+	}
+	if got := chosenHere(testContext("GET", "/en/topics", "ds_topics_en=all; ds_topics=sports")); len(got) != 0 {
+		t.Errorf("all the news, chosen here, checks %v", got)
+	}
+	// "My Topics" checks the choice made here (a chosen section stays
+	// offered, should it have no stories of its own now); the questions,
+	// given none, check nothing.
+	s := &site{topicCounts: map[string]int64{"sports": 868, "own:sports": 868, "news": 6599, "own:news": 6599}, topicAt: time.Now()}
+	var checked []string
+	for _, o := range s.topicOptions(map[string]bool{"sports": true, "youth": true}) {
+		if o.Chosen {
+			checked = append(checked, o.Key)
+		}
+	}
+	if strings.Join(checked, ",") != "sports,youth" {
+		t.Errorf("My Topics checks %v, want sports and youth", checked)
+	}
+	for _, o := range s.topicOptions(nil) {
+		if o.Chosen {
+			t.Errorf("a question checks %s", o.Key)
+		}
+	}
 	if thousands(6599) != "6,599" || thousands(57) != "57" || thousands(1234567) != "1,234,567" {
 		t.Errorf("thousands")
 	}
@@ -219,15 +247,17 @@ func TestPagesShowTheChoice(t *testing.T) {
 			t.Errorf("first visit lacks %q", want)
 		}
 	}
-	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports", "TopicOptions": []TopicOption{{Key: "sports", Label: "Sports", Count: "868"}}})
-	if !strings.Contains(page, `name="sec" value="sports"`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) || !strings.Contains(page, "noindex") {
-		t.Errorf("the choosing page lacks its form")
+	// "My Topics" checks the choice so far, and only it.
+	page := draw(t, "en_topics.html", map[string]any{"Next": "/en/sports",
+		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868", Chosen: true}}})
+	if !strings.Contains(page, `name="sec" value="sports" checked`) || !strings.Contains(page, `name="sec" value="news"><span>`) || !strings.Contains(page, `name="all"`) || !strings.Contains(page, `name="next" value="/en/sports"`) || !strings.Contains(page, "noindex") {
+		t.Errorf("the choosing page lacks its form, or does not check the choice so far")
 	}
 	// The front page's own page of the sections: asked first, nothing
 	// checked (the reader picks every time), a way on keeping the choice.
 	start := draw(t, "en_topics.html", map[string]any{"Start": true, "Next": "/en/", "Topics": "Sports", "Here": "/en/",
 		"TopicOptions": []TopicOption{{Key: "news", Label: "News", Count: "6,599"}, {Key: "sports", Label: "Sports", Count: "868"}}})
-	for name, p := range map[string]string{"the first visit's question": asked, "the choosing page": page, "the start page": start} {
+	for name, p := range map[string]string{"the first visit's question": asked, "the start page": start} {
 		if strings.Contains(p, " checked") {
 			t.Errorf("%s checks a section", name)
 		}

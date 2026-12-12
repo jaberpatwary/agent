@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -60,11 +61,32 @@ func TestTopicsInMenu(t *testing.T) {
 			t.Errorf("first visit lacks %q", want)
 		}
 	}
-	// The choosing page checks nothing, not the choice so far either: the
-	// reader picks every time.
-	page := render(t, "topics.html", gin.H{"Topics": parseTopics("sports"), "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 3}}})
-	if !strings.Contains(page, `name="cat" value="sports"`) || !strings.Contains(page, `name="all"`) || strings.Contains(page, " checked") {
-		t.Errorf("the choosing page lacks its form, or checks a category")
+	if strings.Contains(asked, " checked") {
+		t.Errorf("the first visit's question checks a category")
+	}
+	// The page where the reader changes the choice ("পছন্দ বদলান") checks
+	// the choice so far, and only it.
+	page := render(t, "topics.html", gin.H{"Topics": parseTopics("sports"),
+		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 3, Chosen: true}, {Key: "business", Label: "বাণিজ্য", Stories: 2}}})
+	if !strings.Contains(page, `name="cat" value="sports" checked`) || !strings.Contains(page, `name="cat" value="business"><span>`) || !strings.Contains(page, `name="all"`) {
+		t.Errorf("the choosing page lacks its form, or does not check the choice so far")
+	}
+	// Only the choosing page is given the choice: the questions are given
+	// none. A chosen category stays offered, should it have no stories now.
+	h := &PublicHandler{topicCounts: map[string]int64{"sports": 3, "business": 2}, topicAt: time.Now()}
+	var checked []string
+	for _, o := range h.topicOptions(parseTopics("sports,education")) {
+		if o.Chosen {
+			checked = append(checked, o.Key)
+		}
+	}
+	if strings.Join(checked, ",") != "sports,education" {
+		t.Errorf("the choosing page checks %v, want sports and education", checked)
+	}
+	for _, o := range h.topicOptions(Topics{}) {
+		if o.Chosen {
+			t.Errorf("a question checks %s", o.Key)
+		}
 	}
 	not := render(t, "index.html", gin.H{"NotChosen": true, "Category": "opinion", "Topics": parseTopics("sports"), "Page": 1})
 	if !strings.Contains(not, `href="/topics?next=%2f%3fcategory%3dopinion">পছন্দ বদলান`) {

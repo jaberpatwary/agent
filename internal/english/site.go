@@ -115,7 +115,7 @@ func (s *site) render(c *gin.Context, code int, name string, data map[string]any
 		data["Here"] = here(c)
 		if path != "/en/topics" && data["Start"] == nil && asksTopics(c) {
 			data["AskTopics"] = true
-			data["TopicOptions"] = s.topicOptions()
+			data["TopicOptions"] = s.topicOptions(nil)
 		}
 	}
 	data["HeaderNews"] = s.latestIn(sc, 3)

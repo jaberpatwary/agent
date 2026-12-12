@@ -103,17 +103,20 @@ func topicNames(t any) string {
 	return strings.Join(names, ", ")
 }
 
-// TopicOption is a category the reader may choose. None is checked when
-// they are asked: they pick every time (the line under the menu names the
-// choice so far).
+// TopicOption is a category the reader may choose. When they are asked
+// (the front page's own page, a first visit's box) none is checked: they
+// pick every time. Where they go to change their choice (/topics: "পছন্দ
+// বদলান", "পছন্দের বিষয়") the choice so far is checked.
 type TopicOption struct {
 	Key, Label string
 	Stories    int64
+	Chosen     bool
 }
 
 // topicOptions are the categories a reader may choose: those with published
-// stories, in topicOrder. The counts are read again every ten minutes.
-func (h *PublicHandler) topicOptions() []TopicOption {
+// stories (one of chosen stays, should it have none now), in topicOrder,
+// those of chosen checked. The counts are read again every ten minutes.
+func (h *PublicHandler) topicOptions(chosen Topics) []TopicOption {
 	h.topicMu.Lock()
 	if h.topicCounts == nil || time.Since(h.topicAt) > 10*time.Minute {
 		counts := map[string]int64{}
@@ -128,8 +131,9 @@ func (h *PublicHandler) topicOptions() []TopicOption {
 	h.topicMu.Unlock()
 	var out []TopicOption
 	for _, k := range topicOrder {
-		if counts[k] > 0 {
-			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k]})
+		mine := chosen.Any() && chosen.Shows(k)
+		if counts[k] > 0 || mine {
+			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k], Chosen: mine})
 		}
 	}
 	return out
@@ -143,15 +147,16 @@ func (h *PublicHandler) withTopics(c *gin.Context, t Topics, data gin.H) gin.H {
 	if !t.Any() && c.Query("skip") == "" {
 		if _, err := c.Cookie(topicsAskedCookie); err != nil {
 			data["AskTopics"] = true
-			data["TopicOptions"] = h.topicOptions()
+			data["TopicOptions"] = h.topicOptions(Topics{})
 		}
 	}
 	return data
 }
 
-// TopicsPage is where a reader chooses their categories (GET /topics;
-// ?next= the page to go back to: a category page outside the choice links
-// here).
+// TopicsPage is where a reader changes their categories (GET /topics: the
+// menu's "পছন্দের বিষয়", the line's "পছন্দ বদলান"), their choice so far
+// checked; ?next= the page to go back to (a category page outside the
+// choice links here).
 func (h *PublicHandler) TopicsPage(c *gin.Context) {
 	t := topicsOf(c)
 	next := ""
@@ -160,7 +165,7 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 	}
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
-		"TopicOptions": h.topicOptions(),
+		"TopicOptions": h.topicOptions(t),
 		"HeaderNews":   h.headerNews(t),
 		"Category":     "__topics",
 		"Next":         next,
@@ -214,7 +219,7 @@ func putAside(c *gin.Context) {
 func (h *PublicHandler) startPage(c *gin.Context, t Topics) {
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
-		"TopicOptions": h.topicOptions(),
+		"TopicOptions": h.topicOptions(Topics{}),
 		"HeaderNews":   h.headerNews(t),
 		"Category":     "__topics",
 		"Next":         "/",

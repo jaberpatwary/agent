@@ -193,10 +193,10 @@
 </div>
 {{ end }}
 
-{{/* The categories to choose from, none checked: the reader picks them every time (topics.go). */}}
+{{/* The categories to choose from: none checked when the reader is asked, the choice so far on /topics, where they change it (topics.go). */}}
 {{ define "topics_checks" }}
 <div class="ds-topics-grid">
-  {{ range . }}<label class="ds-topic"><input type="checkbox" name="cat" value="{{ .Key }}"><span>{{ .Label }}</span><small>{{ banglaDigits (printf "%d" .Stories) }}টি খবর</small></label>
+  {{ range . }}<label class="ds-topic"><input type="checkbox" name="cat" value="{{ .Key }}"{{ if .Chosen }} checked{{ end }}><span>{{ .Label }}</span><small>{{ banglaDigits (printf "%d" .Stories) }}টি খবর</small></label>
   {{ end }}
 </div>
 {{ end }}
