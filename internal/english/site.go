@@ -193,14 +193,15 @@ func (s *site) home(c *gin.Context) {
 }
 
 // homePool is the stories the front page draws from: the newest 200, then
-// Opinion's and Feature's own newest (the newest 200 hold few of theirs: its
-// four columns stood half empty); with a choice, each chosen section's
-// newest 120, the sections in turn, so one with many stories (News) does
-// not crowd out the others.
+// the four columns' (Opinion, Business, Sports, Entertainment) and
+// Feature's own newest (the newest 200 hold few opinion: its column stood
+// empty); with a choice, each chosen section's newest 120, the sections in
+// turn, so one with many stories (News) does not crowd out the others.
 func (s *site) homePool(sc scope) []Article {
 	if !sc.on() {
 		all := s.latestIn(sc, 200)
-		for _, more := range [][]Article{s.stories(sc, "opinion", "", 20), s.stories(sc, "lifestyle", "", 12), s.stories(sc, "culture", "", 12)} {
+		for _, more := range [][]Article{s.stories(sc, "opinion", "", 10), s.stories(sc, "business", "", 10), s.stories(sc, "sports", "", 10),
+			s.stories(sc, "culture", "entertainment", 10), s.stories(sc, "lifestyle", "", 12), s.stories(sc, "culture", "", 12)} {
 			all = appendNew(all, more)
 		}
 		return all

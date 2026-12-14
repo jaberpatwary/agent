@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // A reader's choice made on the Bangla site holds here: each Bangla
@@ -288,10 +289,55 @@ func testContext(method, target, cookies string) *gin.Context {
 	return ctx
 }
 
-// With a choice, the front page keeps its blocks and the chosen section
-// has one under its name right under the opening block; Opinion and
-// Feature, with no stories of theirs, go to its sub-sections; no story
-// twice.
+// heads are the front page's headings in order: a block's title, or for a
+// block of columns each column's.
+func heads(blocks []Block) []string {
+	var out []string
+	for _, b := range blocks {
+		if len(b.Cols) == 0 {
+			out = append(out, b.Title)
+			continue
+		}
+		for _, c := range b.Cols {
+			out = append(out, c.Title)
+		}
+	}
+	return out
+}
+
+// column is the stories of a block of columns' column i (its empty places
+// left out).
+func column(b Block, i int) []Article {
+	per := len(b.S) / len(b.Cols)
+	var out []Article
+	for _, a := range b.S[i*per : (i+1)*per] {
+		if a.ID != uuid.Nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func noStoryTwice(t *testing.T, blocks []Block) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		for _, a := range b.S {
+			if a.ID == uuid.Nil {
+				continue
+			}
+			if seen[a.ID.String()] {
+				t.Errorf("%s shown twice", a.Title)
+			}
+			seen[a.ID.String()] = true
+		}
+	}
+}
+
+// With a choice of one section, the four columns right under the opening
+// block are that section and its sub-sections, each under its name with its
+// own stories; Feature, with no stories of its own, goes to the next
+// sub-section; no story twice.
 func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 	sec, _ := findSection("sports")
 	var all []Article
@@ -299,35 +345,34 @@ func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 		all = append(all, story("sports", sec.Subs[i%len(sec.Subs)].Key, i, true))
 	}
 	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("sports").homeTopics())
-	if len(blocks) != len(pageBlocks["home"])+1 {
-		t.Fatalf("%d blocks, want %d", len(blocks), len(pageBlocks["home"])+1)
+	noStoryTwice(t, blocks)
+	want := []string{"", "Sports", "Cricket", "Football", "More Sports", "Spotlight", "Tennis", "In Case You Missed It"}
+	if got := heads(blocks); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("headings %q, want %q", got, want)
 	}
-	seen := map[string]bool{}
-	for _, b := range blocks {
-		for _, a := range b.S {
-			if seen[a.ID.String()] {
-				t.Errorf("%s shown twice", a.Title)
+	cols := blocks[1]
+	if cols.Key != "en_home_2" || cols.Href != "/en/sports" || cols.Cols[1].Href != "/en/sports/cricket" {
+		t.Errorf("columns: %s %s %s", cols.Key, cols.Href, cols.Cols[1].Href)
+	}
+	for i := 1; i < 4; i++ {
+		got := column(cols, i)
+		if len(got) != 5 {
+			t.Errorf("column %s: %d stories", cols.Cols[i].Title, len(got))
+		}
+		for _, a := range got {
+			if subLabel(a.Section, a.Sub) != cols.Cols[i].Title {
+				t.Errorf("%s under %s", a.Title, cols.Cols[i].Title)
 			}
-			seen[a.ID.String()] = true
 		}
 	}
-	if blocks[1].Title != "Sports" || blocks[1].Href != "/en/sports" || blocks[2].Title != "Spotlight" ||
-		blocks[3].Title != sec.Subs[0].Label || blocks[4].Title != sec.Subs[1].Label {
-		t.Errorf("under the opening block: %q %s, then %q, %q, %q", blocks[1].Title, blocks[1].Href, blocks[2].Title, blocks[3].Title, blocks[4].Title)
-	}
-	for _, a := range blocks[3].S {
-		if a.Sub != sec.Subs[0].Key {
-			t.Errorf("%s under %s", a.Title, blocks[3].Title)
-		}
-	}
-	if plain := fillHome(pageBlocks["home"], all); len(plain) != len(pageBlocks["home"])-2 {
-		t.Errorf("with no choice: %d blocks", len(plain))
+	if plain := heads(fillHome(pageBlocks["home"], all)); strings.Join(plain, "|") != "|Spotlight|Sports|In Case You Missed It" {
+		t.Errorf("with no choice: %q", plain)
 	}
 }
 
 // With several sections chosen, one with many stories (News) does not
 // crowd out the others: the opening blocks take each in turn, and every
-// chosen section has a block under its name.
+// chosen section has a column under its name.
 func TestHomeGivesEveryChosenSectionItsBlock(t *testing.T) {
 	var news, business, sports []Article
 	for i := 0; i < 120; i++ {
@@ -340,30 +385,32 @@ func TestHomeGivesEveryChosenSectionItsBlock(t *testing.T) {
 		t.Fatalf("interleaved: %d, %s %s %s", len(all), all[0].Section, all[1].Section, all[2].Section)
 	}
 	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("news,business,sports").homeTopics())
-	got := map[string]Block{}
+	noStoryTwice(t, blocks)
+	cols := blocks[1]
+	if strings.Join(heads(blocks[1:2]), "|") != "News|Business|Sports|Politics" {
+		t.Fatalf("columns %q", heads(blocks[1:2]))
+	}
+	for i, want := range []string{"news", "business", "sports"} {
+		for _, a := range column(cols, i) {
+			if a.Section != want {
+				t.Errorf("%s under %s", a.Title, cols.Cols[i].Title)
+			}
+		}
+	}
 	count := map[string]int{}
 	for _, b := range blocks {
-		got[b.Title] = b
 		for _, a := range b.S {
 			count[a.Section]++
 		}
 	}
-	for _, want := range []string{"News", "Business", "Sports"} {
-		b, ok := got[want]
-		if !ok || len(b.S) == 0 || b.S[0].Section != strings.ToLower(want) {
-			t.Errorf("no block of its own for %s: %+v", want, b.Title)
-		}
-	}
-	if got["Sports"].Key != "en_sports_0" || blocks[len(blocks)-1].Title != "In Case You Missed It" {
-		t.Errorf("Sports in %s; last block %q", got["Sports"].Key, blocks[len(blocks)-1].Title)
-	}
-	if count["sports"] < 20 || count["business"] < 20 {
-		t.Errorf("stories by section: %v", count)
+	if blocks[len(blocks)-1].Title != "In Case You Missed It" || count["sports"] < 15 || count["business"] < 15 {
+		t.Errorf("last block %q; stories by section: %v", blocks[len(blocks)-1].Title, count)
 	}
 }
 
-// Whatever is chosen, no title is on the English front page twice, and a
-// block of four columns (Opinion) is headed once.
+// Whatever is chosen, no title is on the English front page twice, and
+// each of the four columns is headed once, with The Daily Star's names
+// when nothing is chosen.
 func TestHomeNoTitleTwice(t *testing.T) {
 	var all []Article
 	i := 0
@@ -378,42 +425,86 @@ func TestHomeNoTitleTwice(t *testing.T) {
 			i++
 		}
 	}
-	for _, sc := range []scope{newEnScope("sports"), newScope("sports"), newEnScope("opinion,sports"), newScope("bangladesh"), newEnScope("news,business,sports,lifestyle,culture")} {
+	for _, sc := range []scope{newEnScope("sports"), newScope("sports"), newEnScope("opinion,sports"), newScope("bangladesh"),
+		newEnScope("news,business,sports,lifestyle,culture"), newScope("bangladesh,international,entertainment")} {
 		blocks := fillHomeFor(pageBlocks["home"], sc.only(all), sc.homeTopics())
+		noStoryTwice(t, blocks)
 		seen := map[string]bool{}
-		for _, b := range blocks {
-			if b.Title != "" && seen[b.Title] {
-				t.Errorf("%v: %q twice", sc.keys, b.Title)
+		for _, h := range heads(blocks) {
+			if h != "" && seen[h] {
+				t.Errorf("%v: %q twice", sc.keys, h)
 			}
-			seen[b.Title] = true
+			seen[h] = true
 		}
 	}
-	home := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all)})
-	if n := strings.Count(home, "> Opinion </a>"); n != 1 {
-		t.Errorf("Opinion headed %d times", n)
+	plain := fillHome(pageBlocks["home"], all)
+	if got := strings.Join(heads(plain), "|"); got != "|Spotlight|Opinion|Business|Sports|Entertainment|Feature|In Case You Missed It" {
+		t.Errorf("with no choice: %q", got)
+	}
+	home := draw(t, "en_home.html", map[string]any{"Blocks": plain})
+	for _, h := range []string{"Opinion", "Business", "Sports", "Entertainment"} {
+		if n := strings.Count(home, "> "+h+" </a>"); n != 1 {
+			t.Errorf("%s headed %d times", h, n)
+		}
+	}
+	if strings.Contains(home, "&nbsp;</h2>") {
+		t.Error("an untitled column on the front page")
 	}
 }
 
-// The chosen sections are right under the opening block, in the choice's
-// order, each under its name; Opinion chosen is one of them, not twice.
+// The chosen sections are the four columns right under the opening block,
+// in the choice's order, each under its name; more than four, the others
+// each have a block of their own after them.
 func TestHomeChosenSectionsComeFirst(t *testing.T) {
 	var all []Article
 	for i := 0; i < 40; i++ {
 		all = append(all, story("news", "politics", i, true), story("sports", "cricket", 100+i, true),
-			story("culture", "music", 200+i, true), story("opinion", "views", 300+i, true))
+			story("culture", "music", 200+i, true), story("opinion", "views", 300+i, true),
+			story("lifestyle", "travelogue", 400+i, true), story("business", "economy", 500+i, true))
 	}
 	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("news,opinion,sports,culture").homeTopics())
-	want := []string{"", "News", "Opinion", "Sports", "Culture"}
-	for i, w := range want {
-		if i >= len(blocks) || blocks[i].Title != w {
-			t.Fatalf("block %d: %+v, want %q", i, blocks[i], w)
+	if got := strings.Join(heads(blocks[:2]), "|"); got != "|News|Opinion|Sports|Culture" || blocks[1].Key != "en_home_2" {
+		t.Fatalf("first: %q in %s", got, blocks[1].Key)
+	}
+	blocks = fillHomeFor(pageBlocks["home"], all, newEnScope("news,opinion,business,sports,lifestyle,culture").homeTopics())
+	if got := strings.Join(heads(blocks[:4]), "|"); got != "|News|Opinion|Business|Sports|Lifestyle|Culture" {
+		t.Fatalf("first: %q", got)
+	}
+	if blocks[2].S[0].Section != "lifestyle" || blocks[3].S[0].Section != "culture" {
+		t.Errorf("own blocks: %s, %s", blocks[2].S[0].Section, blocks[3].S[0].Section)
+	}
+}
+
+// A column with few stories keeps its places: the next column's stories
+// are under the next column's name, on the page as in the block.
+func TestHomeShortColumnKeepsItsPlaces(t *testing.T) {
+	var all []Article
+	for i := 0; i < 40; i++ {
+		all = append(all, story("news", "politics", i, true))
+	}
+	all = append(all, story("youth", "campus-life", 100, true), story("youth", "campus-life", 101, true))
+	for i := 0; i < 40; i++ {
+		all = append(all, story("sports", "cricket", 200+i, true))
+	}
+	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("news,sports,youth").homeTopics())
+	var cols Block
+	for _, b := range blocks {
+		if len(b.Cols) > 0 {
+			cols = b
 		}
 	}
-	seen := map[string]bool{}
-	for _, b := range blocks {
-		if b.Title != "" && seen[b.Title] {
-			t.Errorf("%q twice", b.Title)
-		}
-		seen[b.Title] = true
+	if got := strings.Join(heads([]Block{cols}), "|"); !strings.HasPrefix(got, "News|Sports|Youth|") {
+		t.Fatalf("columns %q", got)
+	}
+	if got := column(cols, 2); len(got) != 2 || got[0].Section != "youth" {
+		t.Fatalf("youth column: %d stories", len(got))
+	}
+	html := draw(t, "en_home.html", map[string]any{"Blocks": []Block{cols}})
+	youth := strings.Index(html, "> Youth </a>")
+	if youth < 0 || strings.Index(html, "youth campus-life story 100") < youth || strings.Index(html, "sports cricket story") > youth {
+		t.Errorf("the youth column's stories are not under its name")
+	}
+	if last := cols.Cols[3].Title; strings.Index(html, "> "+last+" </a>") < strings.Index(html, "youth campus-life story 101") {
+		t.Errorf("%s is headed before the youth column ends", last)
 	}
 }
