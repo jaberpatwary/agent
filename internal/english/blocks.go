@@ -53,11 +53,11 @@ func fillHome(specs []BlockSpec, all []Article) []Block { return fillHomeFor(spe
 // fillHomeFor fills the front page for a reader's choice (topics; none for
 // every story, all being the choice's stories, each chosen section's in
 // turn: site.homePool): the page keeps every block, and each chosen section
-// has one under its name. Opinion and Feature, when the choice has no
-// stories of theirs, are given to the chosen sections, first to one with no
-// block yet, then in turn, under a chosen section's name or one of its
-// sub-sections' (Cricket, Football); before the last block (In Case You
-// Missed It) each chosen section with no block yet gets its own; the
+// has one under its name, right under the opening block, in the choice's
+// order, as the Bangla front page's top columns are its chosen categories.
+// Opinion and Feature, when the choice has no stories of theirs left (or
+// Opinion is chosen, so named above), are given to the chosen sections in
+// turn, under one of their sub-sections' names (Cricket, Football); the
 // untitled blocks take opinion too when the choice has nothing else. No
 // title is on the page twice: a place no title is left for is left out (In
 // Case You Missed It takes the stories).
@@ -77,7 +77,7 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 		return t
 	}
 	for i, sp := range specs {
-		if i == len(specs)-1 {
+		if i == 1 {
 			for _, t := range topics {
 				if !t.named && !titles[t.title] {
 					t.named = true
@@ -92,6 +92,9 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 		title, href := sp.Title, "/en/todays-news"
 		switch strings.ToLower(sp.Title) {
 		case "opinion":
+			if titles[sp.Title] { // (Opinion chosen: named above)
+				break
+			}
 			s, href = u.take(all, sp.Cards, func(a Article) bool { return a.Section == "opinion" }), "/en/opinion"
 		case "feature":
 			s, href = u.take(all, sp.Cards, func(a Article) bool { return a.Section == "lifestyle" || a.Section == "culture" }), "/en/culture"
@@ -181,7 +184,7 @@ func (sc scope) homeTopics() []*homeTopic {
 				continue
 			}
 			key := k
-			t := &homeTopic{title: sec.Label, href: "/en/" + key, ok: func(a Article) bool { return a.Section == key }, named: ownHomeBlock[key], own: sectionBlock(key)}
+			t := &homeTopic{title: sec.Label, href: "/en/" + key, ok: func(a Article) bool { return a.Section == key }, own: sectionBlock(key)}
 			for _, b := range sec.Subs {
 				sub := b.Key
 				t.subs = append(t.subs, homeSub{b.Label, "/en/" + key + "/" + sub, func(a Article) bool { return a.Section == key && a.Sub == sub }})
@@ -198,7 +201,7 @@ func (sc scope) homeTopics() []*homeTopic {
 			href += "/" + ps[0].sub
 		}
 		one := scope{keys: []string{k}, pairs: ps}
-		out = append(out, &homeTopic{title: topicTitles[k], href: href, ok: func(a Article) bool { return one.allows(a.Section, a.Sub) }, named: ownHomeBlock[k], own: sectionBlock(ps[0].section)})
+		out = append(out, &homeTopic{title: topicTitles[k], href: href, ok: func(a Article) bool { return one.allows(a.Section, a.Sub) }, own: sectionBlock(ps[0].section)})
 	}
 	return out
 }

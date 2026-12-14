@@ -288,9 +288,10 @@ func testContext(method, target, cookies string) *gin.Context {
 	return ctx
 }
 
-// With a choice, the front page keeps its blocks: Opinion and Feature,
-// with no stories of theirs, go to the chosen section, under its name and
-// then a sub-section's; no story twice.
+// With a choice, the front page keeps its blocks and the chosen section
+// has one under its name right under the opening block; Opinion and
+// Feature, with no stories of theirs, go to its sub-sections; no story
+// twice.
 func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 	sec, _ := findSection("sports")
 	var all []Article
@@ -298,8 +299,8 @@ func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 		all = append(all, story("sports", sec.Subs[i%len(sec.Subs)].Key, i, true))
 	}
 	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("sports").homeTopics())
-	if len(blocks) != len(pageBlocks["home"]) {
-		t.Fatalf("%d blocks, want %d", len(blocks), len(pageBlocks["home"]))
+	if len(blocks) != len(pageBlocks["home"])+1 {
+		t.Fatalf("%d blocks, want %d", len(blocks), len(pageBlocks["home"])+1)
 	}
 	seen := map[string]bool{}
 	for _, b := range blocks {
@@ -310,8 +311,9 @@ func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 			seen[a.ID.String()] = true
 		}
 	}
-	if blocks[2].Title != "Sports" || blocks[2].Href != "/en/sports" || blocks[3].Title != sec.Subs[0].Label {
-		t.Errorf("Opinion's place: %q %s, Feature's: %q", blocks[2].Title, blocks[2].Href, blocks[3].Title)
+	if blocks[1].Title != "Sports" || blocks[1].Href != "/en/sports" || blocks[2].Title != "Spotlight" ||
+		blocks[3].Title != sec.Subs[0].Label || blocks[4].Title != sec.Subs[1].Label {
+		t.Errorf("under the opening block: %q %s, then %q, %q, %q", blocks[1].Title, blocks[1].Href, blocks[2].Title, blocks[3].Title, blocks[4].Title)
 	}
 	for _, a := range blocks[3].S {
 		if a.Sub != sec.Subs[0].Key {
@@ -389,5 +391,29 @@ func TestHomeNoTitleTwice(t *testing.T) {
 	home := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all)})
 	if n := strings.Count(home, "> Opinion </a>"); n != 1 {
 		t.Errorf("Opinion headed %d times", n)
+	}
+}
+
+// The chosen sections are right under the opening block, in the choice's
+// order, each under its name; Opinion chosen is one of them, not twice.
+func TestHomeChosenSectionsComeFirst(t *testing.T) {
+	var all []Article
+	for i := 0; i < 40; i++ {
+		all = append(all, story("news", "politics", i, true), story("sports", "cricket", 100+i, true),
+			story("culture", "music", 200+i, true), story("opinion", "views", 300+i, true))
+	}
+	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("news,opinion,sports,culture").homeTopics())
+	want := []string{"", "News", "Opinion", "Sports", "Culture"}
+	for i, w := range want {
+		if i >= len(blocks) || blocks[i].Title != w {
+			t.Fatalf("block %d: %+v, want %q", i, blocks[i], w)
+		}
+	}
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		if b.Title != "" && seen[b.Title] {
+			t.Errorf("%q twice", b.Title)
+		}
+		seen[b.Title] = true
 	}
 }
