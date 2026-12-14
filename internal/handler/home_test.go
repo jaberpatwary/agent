@@ -178,3 +178,22 @@ func TestFrontPageNoTitleTwice(t *testing.T) {
 		}
 	}
 }
+
+// A story goes under the sub-section it fits best, and none takes a story
+// for a word every story has.
+func TestBestSub(t *testing.T) {
+	specs := categoryBlocks["bangladesh"]
+	for _, c := range []struct{ title, want string }{
+		{"মাদকাসক্ত ছেলের হামলায় পুলিশ কর্মকর্তা আহত", "অপরাধ ও বিচার"},
+		{"যশোরে ট্রাকের ধাক্কায় মোটরসাইকেল আরোহী তিন তরুণের মৃত্যু", "দুর্ঘটনা ও অগ্নিকাণ্ড"},
+		{"হাম ও উপসর্গজনিত জটিলতায় ৮ শিশুর মৃত্যু", ""},
+		{"এক দিনে ডেঙ্গু আক্রান্ত ৭৯৮ জন, মোট মৃত্যু ৫৩৫", ""},
+		{"শেরপুরে অটোরিকশা চালক খুনে গ্রেফতার ৩, উদ্ধার ছিনতাইকৃত অটোরিকশা", "অপরাধ ও বিচার"},
+		{"না ফেরার দেশে বাংলাদেশ নারী ফুটবল দলের কোচ", ""},
+		{"ইউনিয়ন পরিষদ নির্বাচনে প্রার্থিতার যোগ্যতা ও অযোগ্যতা নির্ধারণ", "রাজনীতি"},
+	} {
+		if got := bestSub(domain.Article{Title: c.title}, specs); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.title, got, c.want)
+		}
+	}
+}

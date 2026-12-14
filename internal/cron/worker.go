@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"bangla-news-aggregator/internal/agent"
@@ -579,6 +578,7 @@ var (
 		"বিপিএল", "আইপিএল", "বিশ্বকাপ", "সিরিজ", "টেস্ট", "ওয়ানডে", "টি-টোয়েন্টি", "টি২০",
 		"অলরাউন্ডার", "বোলার", "ব্যাটার", "আম্পায়ার", "ফিফা", "আইসিসি", "লা লিগা",
 		"চ্যাম্পিয়ন্স লিগ", "প্রিমিয়ার লিগ", "নেইমার", "রিয়াল মাদ্রিদ", "বার্সেলোনা",
+		"সেমিফাইনাল", "ফাইনাল", "পেসার", "স্পিনার", "অলআউট",
 	}
 
 	businessKeywords = []string{
@@ -607,10 +607,16 @@ var (
 		"ইরান", "রাশিয়া", "ইউক্রেন", "পুতিন", "বাইডেন", "ট্রাম্প", "চীন", "ভারত", "পাকিস্তান",
 		"জাতিসংঘ", "নেতানিয়াহু", "মধ্যপ্রাচ্য", "সিরিয়া", "হোয়াইট হাউস", "ওয়াশিংটন", "হিজবুল্লাহ",
 		"হামাস", "ন্যাটো", "বেইজিং", "মস্কো", "তেহরান",
+		"ইউরোপ", "যুক্তরাজ্য", "ব্রিটেন", "লন্ডন", "ফ্রান্স", "জার্মানি", "ইতালি", "স্পেন", "সার্বিয়া",
+		"পোল্যান্ড", "তুরস্ক", "মিসর", "জাপান", "কানাডা", "অস্ট্রেলিয়া", "আফগানিস্তান", "মিয়ানমার",
+		// (a country's people: the endings HasWord takes do not make them; not
+		// "রুশ": Russians at Rooppur are Bangladesh news)
+		"মার্কিন", "চীনা", "ভারতীয়", "পাকিস্তানি", "ইসরায়েলি", "ফিলিস্তিনি", "ইরানি",
+		"পাকিস্তানী", "ইসরায়েলী", "ফিলিস্তিনী", "ইরানী",
 	}
 
 	bangladeshKeywords = []string{
-		"বাংলাদেশ", "ঢাকা", "চট্টগ্রাম", "সিলেট", "রাজশাহী", "খুলনা", "বরিশাল", "রংপুর",
+		"বাংলাদেশ", "বাংলাদেশি", "বাংলাদেশী", "ঢাকা", "চট্টগ্রাম", "সিলেট", "রাজশাহী", "খুলনা", "বরিশাল", "রংপুর",
 		"ময়মনসিংহ", "উপদেষ্টা", "ইউনূস", "অন্তর্বর্তী", "নির্বাচন", "বিএনপি", "আওয়ামী লীগ",
 		"জামায়াত", "ছাত্রদল", "শিবির", "বৈষম্যবিরোধী", "পুলিশ", "আদালত", "হাইকোর্ট",
 		"আইনশৃঙ্খলা", "উপজেলা", "জেলা", "থানা", "গ্রেফতার", "মামলা", "সচিবালয়", "ঘূর্ণিঝড়",
@@ -638,19 +644,11 @@ func countMatches(text string, keywords []string) int {
 	return score
 }
 
-func matchesKeyword(text, keyword string) bool {
-	if strings.ContainsAny(keyword, " \t") {
-		return strings.Contains(text, keyword)
-	}
-	for _, token := range strings.FieldsFunc(text, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsNumber(r)
-	}) {
-		if token == keyword || strings.HasPrefix(token, keyword) {
-			return true
-		}
-	}
-	return false
-}
+// matchesKeyword tells whether a headline has the keyword as a word, with
+// Bangla endings but not as the start of another word ("গোল" is not in
+// "গোলাগুলি", "ব্যাটার" not in "ব্যাটারি": a clash and a phone were filed
+// under খেলা).
+func matchesKeyword(text, keyword string) bool { return domain.HasWord(text, keyword) }
 
 // detectCategory inspects the article text and maps it into one of:
 // "sports", "business", "technology", "entertainment", "international", "bangladesh"
@@ -677,6 +675,19 @@ func detectCategory(title, content, defaultCategory string) string {
 		{"environment", countMatches(text, environmentKeywords) * 2},
 	}
 
+	// An outlet of one subject (Techshohor: technology) is a strong sign:
+	// one other word (বাংলাদেশে) does not outweigh it. Not "international":
+	// BBC Bangla's feed is filed so, and it reports Bangladesh too.
+	defaultCategory = strings.ToLower(strings.TrimSpace(defaultCategory))
+	switch defaultCategory {
+	case "sports", "business", "technology", "entertainment":
+		for i := range scores {
+			if scores[i].name == defaultCategory {
+				scores[i].score += 3
+			}
+		}
+	}
+
 	bestCat := ""
 	bestScore := 0
 	for _, s := range scores {
@@ -690,12 +701,19 @@ func detectCategory(title, content, defaultCategory string) string {
 		return bestCat
 	}
 
-	defaultCategory = strings.ToLower(strings.TrimSpace(defaultCategory))
 	switch defaultCategory {
 	case "bangladesh", "international", "business", "sports", "technology", "entertainment", "general":
 		return defaultCategory
 	}
 	return "general"
+}
+
+// ClassifyStory is the category a story is filed under as it comes in, from
+// its headline, its link's sections and its feed's category (the feed's
+// own item categories aside, which are not kept): for checking stories
+// filed before.
+func ClassifyStory(title, link, feedCategory string) string {
+	return classifyItemCategory(title, sectionHints(link), feedCategory)
 }
 
 // ClassifyCategory exposes the same category rules to one-off data backfills.
@@ -779,17 +797,22 @@ func sectionCategory(label string) (string, int) {
 }
 
 // sectionHints are the first segments of a story's URL path, which name the
-// outlet's section on most Bangla news sites ("/opinion/column/…").
+// outlet's section on most Bangla news sites ("/opinion/column/…"). They end
+// at the story's number: what follows is its headline (Ittefaq's
+// "/826115/সর্বোচ্চ-উইকেটের-বিশ্ব-রেকর্ড…" put a cricket story under বিশ্ব).
 func sectionHints(link string) []string {
 	u, err := url.Parse(link)
 	if err != nil {
 		return nil
 	}
-	seg := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(seg) > 2 {
-		seg = seg[:2]
+	var hints []string
+	for _, seg := range strings.Split(strings.Trim(u.Path, "/"), "/") {
+		if len(hints) == 2 || seg == "" || strings.Trim(seg, "0123456789") == "" {
+			break
+		}
+		hints = append(hints, seg)
 	}
-	return seg
+	return hints
 }
 
 // Headline words for The Daily Star sections with no keyword list before.

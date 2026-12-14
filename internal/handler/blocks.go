@@ -3,8 +3,6 @@ package handler
 import (
 	"sort"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"bangla-news-aggregator/internal/domain"
 )
@@ -35,9 +33,12 @@ type Block struct {
 // subsectionKeywords decide which block a story belongs to. A block that is
 // not listed here and is not a catch-all gets no stories.
 var subsectionKeywords = map[string][]string{
-	"রাজনীতি":               {"রাজনীতি", "বিএনপি", "আওয়ামী", "জামায়াত", "সংসদ", "নির্বাচন", "মন্ত্রী", "প্রধানমন্ত্রী", "সরকার", "ভোট", "এমপি", "আন্দোলন", "জাতীয় পার্টি", "হরতাল", "সমাবেশ", "নেতা", "দল"},
-	"অপরাধ ও বিচার":         {"হত্যা", "খুন", "গ্রেপ্তার", "মামলা", "আদালত", "রায়", "পুলিশ", "ধর্ষণ", "ডাকাতি", "চাঁদাবাজি", "কারাগার", "দণ্ড", "র‍্যাব", "সন্ত্রাস", "অভিযুক্ত", "জামিন", "যৌন", "নির্যাতন", "প্রতারণা", "অপহরণ"},
-	"দুর্ঘটনা ও অগ্নিকাণ্ড": {"দুর্ঘটনা", "আগুন", "অগ্নিকাণ্ড", "সড়ক", "নিহত", "ডুবে", "বজ্রপাত", "বিস্ফোরণ", "ট্রেন", "লঞ্চ", "বাস", "ট্রাক", "আহত", "মৃত্যু", "প্রাণ হারালেন"},
+	// (Not words every story has: "দল" is a football team's too, "নিহত" and
+	// "মৃত্যু" a measles death's; a story that fits two goes where it fits
+	// best, see bestSub.)
+	"রাজনীতি":               {"রাজনীতি", "রাজনৈতিক", "বিএনপি", "আওয়ামী", "জামায়াত", "এনসিপি", "ছাত্রদল", "যুবদল", "ছাত্রলীগ", "সংসদ", "নির্বাচন", "প্রধানমন্ত্রী", "ভোট", "এমপি", "আন্দোলন", "জাতীয় পার্টি", "হরতাল", "সমাবেশ"},
+	"অপরাধ ও বিচার":         {"হত্যা", "খুন", "গ্রেপ্তার", "গ্রেফতার", "আটক", "মামলা", "আদালত", "হাইকোর্ট", "রায়", "পুলিশ", "ধর্ষণ", "ডাকাতি", "ছিনতাই", "মাদক", "চাঁদাবাজি", "কারাগার", "দণ্ড", "মৃত্যুদণ্ড", "কারাদণ্ড", "যাবজ্জীবন", "র‍্যাব", "সন্ত্রাস", "অভিযুক্ত", "জামিন", "যৌন", "নির্যাতন", "প্রতারণা", "অপহরণ"},
+	"দুর্ঘটনা ও অগ্নিকাণ্ড": {"দুর্ঘটনা", "আগুন", "অগ্নিকাণ্ড", "দগ্ধ", "সড়ক", "ধাক্কা", "ডুবে", "নৌকাডুবি", "বজ্রপাত", "বিস্ফোরণ", "বিদ্যুৎস্পৃষ্ট", "ধস", "ট্রেন", "লঞ্চ", "ট্রলার", "বাস", "ট্রাক", "মোটরসাইকেল"},
 	"বিচিত্র":               {"বিচিত্র", "অদ্ভুত", "রেকর্ড", "বিরল", "চমক", "অবাক", "ভাইরাল", "আশ্চর্য", "মজার", "কাণ্ড"},
 
 	"এশিয়া": {"ভারত", "পাকিস্তান", "চীন", "জাপান", "শ্রীলঙ্কা", "নেপাল", "মিয়ানমার", "আফগানিস্তান", "ইরান", "ইসরায়েল", "ফিলিস্তিন", "গাজা", "সৌদি", "এশিয়া", "থাইল্যান্ড", "ইন্দোনেশিয়া", "ভুটান", "মালদ্বীপ", "কোরিয়া", "তুরস্ক", "লেবানন", "সিরিয়া", "ইরাক", "ইয়েমেন", "দিল্লি", "মুম্বাই", "কাশ্মীর"},
@@ -77,50 +78,42 @@ var subsectionKeywords = map[string][]string{
 // sub-section is never a stub of one or two cards.
 const minBlockStories = 5
 
-var bengaliFolds = strings.NewReplacer(
-	"য়", "য়", // য় as two letters -> one
-	"ড়", "ড়", // ড়
-	"ঢ়", "ঢ়", // ঢ়
-)
-
-// fold makes spellings of the same Bangla letter compare equal.
-func fold(s string) string { return strings.ToLower(bengaliFolds.Replace(s)) }
-
 func isCatchAll(title string) bool { return strings.HasPrefix(title, "অন্যান্য") }
 
+// score is how well a story fits a sub-section's words: two for each in its
+// headline, one for each only in its summary. A word counts as itself, with
+// Bangla endings (কবির, কবিকে), not as the start of another word
+// (মাদকবিরোধী, and ব্যাটারি is no ব্যাটার: domain.HasWord).
 func score(a domain.Article, words []string) int {
-	title, body := fold(a.Title), fold(a.Summary)
 	n := 0
 	for _, w := range words {
-		w = fold(w)
-		if startsWord(title, w) {
+		if domain.HasWord(a.Title, w) {
 			n += 2
-		} else if startsWord(body, w) {
+		} else if domain.HasWord(a.Summary, w) {
 			n++
 		}
 	}
 	return n
 }
 
-// startsWord reports whether w occurs in s at the start of a word, so "কবি"
-// finds "কবির" but not "মাদকবিরোধী". Endings after it are allowed, since
-// Bangla adds them to the word itself (কবির, কবিকে).
-func startsWord(s, w string) bool {
-	for from := 0; ; {
-		i := strings.Index(s[from:], w)
-		if i < 0 {
-			return false
+// bestSub is the sub-section among specs whose words the story's headline
+// has most of (the first of them on a tie), "" if it has none: a story that
+// fits two goes under the one it fits better (a policeman hurt by his son is
+// অপরাধ, not দুর্ঘটনা).
+func bestSub(a domain.Article, specs []BlockSpec) string {
+	best, most := "", 0
+	for _, sp := range specs {
+		n := 0
+		for _, w := range subsectionKeywords[sp.Title] {
+			if domain.HasWord(a.Title, w) {
+				n++
+			}
 		}
-		i += from
-		if i == 0 {
-			return true
+		if n > most {
+			best, most = sp.Title, n
 		}
-		prev, _ := utf8.DecodeLastRuneInString(s[:i])
-		if !unicode.IsLetter(prev) && !unicode.IsMark(prev) && !unicode.IsDigit(prev) {
-			return true
-		}
-		from = i + len(w)
 	}
+	return best
 }
 
 // buildBlocks fills a category's blocks from its stories (newest first).

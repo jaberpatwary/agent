@@ -40,3 +40,39 @@ func TestHeadlinesFillTheNewSections(t *testing.T) {
 		t.Errorf("an analysis filed under opinion: got %s", got)
 	}
 }
+
+// A word is a keyword only as itself, with Bangla endings: a clash's
+// গোলাগুলি is no goal, a phone's ব্যাটারি no batter; and an outlet of one
+// subject outweighs one other word.
+// A story's headline in its link (after its number) is not its section.
+func TestSectionHintsStopAtTheStoryNumber(t *testing.T) {
+	link := "https://www.ittefaq.com.bd/826115/সর্বোচ্চ-উইকেটের-বিশ্ব-রেকর্ড-গড়লেন-মোস্তাফিজ"
+	if h := sectionHints(link); len(h) != 0 {
+		t.Fatalf("hints %q, want none", h)
+	}
+	if got := classifyItemCategory("টি-টোয়েন্টি ক্রিকেটে পেসারদের মধ্যে উইকেট শিকারের বিশ্বরেকর্ড মোস্তাফিজের", sectionHints(link), "bangladesh"); got != "sports" {
+		t.Fatalf("got %q, want sports", got)
+	}
+	if h := sectionHints("https://samakal.com/bangladesh/article/123/x-y"); len(h) != 2 || h[0] != "bangladesh" {
+		t.Fatalf("samakal hints %q", h)
+	}
+}
+func TestKeywordsAreWholeWords(t *testing.T) {
+	for _, c := range []struct{ title, feed, want string }{
+		{"উখিয়ায় যুবদলের দুই গ্রুপের সংঘর্ষ ও গোলাগুলি: অস্ত্রসহ আটক ৪", "bangladesh", "bangladesh"},
+		{"৮০০০ এমএএইচ ব্যাটারি নিয়ে বাংলাদেশে ভিভো ওয়াই৩২", "technology", "technology"},
+		{"দীর্ঘ ব্যাটারি ব্যাকআপ নিয়ে রিয়েলমি সি১০০", "technology", "technology"},
+		{"তাওহীদ হৃদয়ের ডাবল সেঞ্চুরিতে ওয়েস্ট ইন্ডিজের বিপক্ষে লিড পেল বাংলাদেশ", "bangladesh", "sports"},
+		{"ব্যাটারদের ব্যর্থতায় সিরিজ হার", "bangladesh", "sports"},
+		{"হালুয়াঘাটে বিএসএফের গুলিতে এক বাংলাদেশী কৃষক আহত", "bangladesh", "bangladesh"},
+		{"সার্বিয়ার বিস্ফোরক কারখানায় ধারাবাহিক বিস্ফোরণ: আহত ৭০০", "bangladesh", "international"},
+		{"রূপপুরে ১০ দিনে ৩ রুশ প্রকৌশলীর প্রাণহানি, ৯ বছরে মোট মৃত্যু ৫১", "bangladesh", "bangladesh"},
+		{"সাফ সেমিফাইনাল: লঙ্কানদের চমকে দেওয়া গতির লড়াইয়ে আজ পাকিস্তানের মুখোমুখি বাংলাদেশ", "bangladesh", "sports"},
+		{"টি-টোয়েন্টি ক্রিকেটে পেসারদের মধ্যে উইকেট শিকারের বিশ্বরেকর্ড মোস্তাফিজের", "bangladesh", "sports"},
+		{"বিএনপির সমাবেশ ঘিরে ঢাকায় সংঘর্ষ", "international", "bangladesh"},
+	} {
+		if got := classifyItemCategory(c.title, nil, c.feed); got != c.want {
+			t.Errorf("%q (%s): %s, want %s", c.title, c.feed, got, c.want)
+		}
+	}
+}

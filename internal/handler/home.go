@@ -257,7 +257,8 @@ func (f *homeFeed) take(n, least int, ok func(domain.Article) bool) []domain.Art
 
 // section is the feed's next section of n stories: under the category's
 // own name first, if none is drawn yet; then under its sub-sections' names,
-// each with the stories its keywords find (at least three, or n when less);
+// each with the stories whose headline has its words (at least three, or n
+// when less);
 // none under a title the page has already.
 func (f *homeFeed) section(n int) *HomeSection {
 	href := "/?category=" + f.key
@@ -284,8 +285,11 @@ func (f *homeFeed) section(n int) *HomeSection {
 			if title == "অন্যান্য" { // (বিনোদন's, জীবনযাপন's: say whose)
 				title += " " + categoryLabel(f.key)
 			}
-		} else if words := subsectionKeywords[title]; len(words) > 0 {
-			match = func(a domain.Article) bool { return score(a, words) > 0 }
+		} else if len(subsectionKeywords[title]) > 0 {
+			// (on the front page, by the headline: a word only in the summary
+			// put a hostage story under রাজনীতি; and where it fits best)
+			specs, t := categoryBlocks[f.key], title
+			match = func(a domain.Article) bool { return bestSub(a, specs) == t }
 		} else {
 			continue
 		}
