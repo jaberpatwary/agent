@@ -43,6 +43,10 @@ type HomeSection struct {
 // page draws from.
 const homePoolSize = 150
 
+// thinPool: a chosen category with fewer stories than this has its named
+// section's stories set aside before the opening stories are drawn.
+const thinPool = 40
+
 // frontPage is the front page's opening stories (index.html draws up to 17:
 // twelve, then five under সর্বশেষ beside them) and the sections under them;
 // newest are the page's stories as listed, newest first.
@@ -71,7 +75,7 @@ func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.A
 	titles := map[string]bool{}
 	feeds := make([]*homeFeed, 0, len(t.Keys))
 	for i, k := range t.Keys {
-		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used, titles: titles, keep: minBlockStories}
+		f := &homeFeed{key: k, pool: h.sectionPool(k, homePoolSize, false), used: used, titles: titles, keep: minBlockStories}
 		for _, sp := range homeSlots {
 			if sp.key == k {
 				f.keep = sp.n
@@ -87,8 +91,28 @@ func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.A
 		}
 		feeds = append(feeds, f)
 	}
+	// A category with few stories (সাহিত্য, বিশ্লেষণ: most lent by others)
+	// has the stories of its section under its name set aside first, the
+	// fewest first: else the opening stories, or a chosen category that lent
+	// them, could leave it none, and the reader would not find it.
+	thin := []*homeFeed{}
+	for _, f := range feeds {
+		if len(f.pool) < thinPool {
+			thin = append(thin, f)
+		}
+	}
+	sort.SliceStable(thin, func(i, j int) bool { return len(thin[i].pool) < len(thin[j].pool) })
+	for _, f := range thin {
+		f.mine = f.take(topColumns[0].n, 1, func(domain.Article) bool { return true })
+		f.keep = 0 // (what it keeps back is set aside now; the rest may open the page)
+	}
 	lead := leadFor(feeds)
 	sections := sectionsFor(feeds)
+	for _, f := range feeds { // (set aside, never drawn: free again)
+		for _, a := range f.mine {
+			delete(f.used, a.ID)
+		}
+	}
 	if more := moreFor(feeds, 20); len(more) > 0 {
 		sections["more"] = &HomeSection{Title: "আরও খবর", Href: "/latest", S: more}
 	}
@@ -155,23 +179,24 @@ func leadFor(feeds []*homeFeed) []domain.Article {
 	left := make([]int, len(feeds)) // how many more the opening stories may take
 	at := make([]int, len(feeds))
 	for i, f := range feeds {
-		left[i] = len(f.pool) - f.keep
+		left[i] = len(f.pool) - len(f.mine) - f.keep
 	}
 	var lead []domain.Article
 	for moved := true; moved && len(lead) < 12; {
 		moved = false
 		for i, f := range feeds {
+			for at[i] < len(f.pool) && f.used[f.pool[at[i]].ID] { // (shown, or set aside)
+				at[i]++
+			}
 			if len(lead) >= 12 || left[i] <= 0 || at[i] >= len(f.pool) {
 				continue
 			}
 			a := f.pool[at[i]]
 			at[i]++
 			moved = true
-			if !f.used[a.ID] {
-				f.used[a.ID] = true
-				left[i]--
-				lead = append(lead, a)
-			}
+			f.used[a.ID] = true
+			left[i]--
+			lead = append(lead, a)
 		}
 	}
 	for len(lead) < 17 {
@@ -195,6 +220,17 @@ func leadFor(feeds []*homeFeed) []domain.Article {
 	return lead
 }
 
+// ownNamedPlace tells whether a place is one of the feeds' own, under its
+// name there.
+func ownNamedPlace(sp homeSlot, feeds []*homeFeed) bool {
+	for _, f := range feeds {
+		if sp.key == f.key && sp.label() == categoryLabel(f.key) {
+			return true
+		}
+	}
+	return false
+}
+
 // topColumns are the four columns at the top of the front page.
 var topColumns = homeSlots[:4]
 
@@ -213,15 +249,53 @@ func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
 		}
 		f.named = true
 		title := categoryLabel(f.key)
-		if s := f.take(topColumns[i].n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+		if s := f.own(topColumns[i].n); len(s) > 0 {
 			f.titles[title] = true
 			out[topColumns[i].key] = &HomeSection{Title: title, Href: "/?category=" + f.key, S: s}
+		}
+	}
+	// Then every other chosen category under its name: in its own place if
+	// that is free and has its name there, else in the first place free and
+	// not such a place of a category still to come.
+	for i, f := range feeds {
+		if f.named {
+			continue
+		}
+		f.named = true
+		title := categoryLabel(f.key)
+		if f.titles[title] {
+			continue
+		}
+		at := -1
+		for j, sp := range homeSlots {
+			if out[sp.key] != nil {
+				continue
+			}
+			if sp.key == f.key && sp.label() == title {
+				at = j
+				break
+			}
+			if at < 0 && !ownNamedPlace(sp, feeds[i+1:]) {
+				at = j
+			}
+		}
+		if at < 0 {
+			continue
+		}
+		sp := homeSlots[at]
+		if s := f.own(sp.n); len(s) > 0 {
+			f.titles[title] = true
+			out[sp.key] = &HomeSection{Title: title, Href: "/?category=" + f.key, S: s}
 		}
 	}
 	// Then each chosen category's own place, under the title it has there.
 	for _, sp := range homeSlots[len(topColumns):] {
 		if f := byKey[sp.key]; f != nil && out[sp.key] == nil && !f.titles[sp.label()] {
-			if s := f.take(sp.n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+			s := f.take(sp.n, 1, func(domain.Article) bool { return true })
+			if sp.label() == categoryLabel(f.key) {
+				s = f.own(sp.n)
+			}
+			if len(s) > 0 {
 				f.named = f.named || sp.label() == categoryLabel(f.key)
 				f.titles[sp.label()] = true
 				out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: s}
@@ -258,6 +332,7 @@ type homeFeed struct {
 	pool   []domain.Article // newest first
 	subs   []string         // its sub-sections' titles not used yet
 	named  bool             // a section under its own name is drawn
+	mine   []domain.Article // set aside for its section under its name
 	keep   int              // how many it keeps back from the opening stories for its own section
 	used   map[uuid.UUID]bool
 	titles map[string]bool // the page's titles so far
@@ -284,6 +359,19 @@ func (f *homeFeed) take(n, least int, ok func(domain.Article) bool) []domain.Art
 	return out
 }
 
+// own is the feed's n stories for its section under its name: those set
+// aside for it first (any beyond n back to the pool), then the next not
+// shown yet.
+func (f *homeFeed) own(n int) []domain.Article {
+	s := f.mine
+	f.mine = nil
+	for len(s) > n {
+		delete(f.used, s[len(s)-1].ID)
+		s = s[:len(s)-1]
+	}
+	return append(s, f.take(n-len(s), 0, func(domain.Article) bool { return true })...)
+}
+
 // section is the feed's next section of n stories: under the category's
 // own name first, if none is drawn yet; then under its sub-sections' names,
 // each with the stories whose headline has its words (at least three, or n
@@ -294,7 +382,7 @@ func (f *homeFeed) section(n int) *HomeSection {
 	if !f.named {
 		f.named = true
 		if title := categoryLabel(f.key); !f.titles[title] {
-			if s := f.take(n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+			if s := f.own(n); len(s) > 0 {
 				f.titles[title] = true
 				return &HomeSection{Title: title, Href: href, S: s}
 			}

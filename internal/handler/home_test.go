@@ -228,3 +228,38 @@ func TestBestSub(t *testing.T) {
 		}
 	}
 }
+
+// Every chosen category is on the page under its name, also one with a
+// story or two of its own and the rest lent by another chosen one (সাহিত্য
+// by বিনোদন, বিশ্লেষণ by মতামত): its own are not taken by the opening stories.
+func TestFrontPageThinCategoriesKeepTheirColumns(t *testing.T) {
+	all := append(testArticles("entertainment", 20), testArticles("literature", 1)...)
+	all = append(all, testArticles("analysis", 1)...)
+	all = append(all, testArticles("opinion", 3)...)
+	all = append(all, testArticles("bangladesh", 40)...)
+	h := &PublicHandler{articleUC: storeUC{all: all}}
+	for _, choice := range []string{"entertainment,literature,analysis", "entertainment,literature", "literature,analysis", "opinion,analysis"} {
+		lead, got := h.frontPage(parseTopics(choice), nil)
+		inLead := map[string]bool{}
+		for _, a := range lead {
+			inLead[a.Category] = true
+		}
+		for i, k := range parseTopics(choice).Keys {
+			sec := got[topColumns[i].key]
+			if sec == nil || sec.Title != categoryLabel(k) {
+				t.Errorf("%s: column %d is %+v, want %s", choice, i+1, sec, categoryLabel(k))
+				continue
+			}
+			own := false
+			for _, a := range sec.S {
+				own = own || a.Category == k
+				if a.Category != k { // (no বিনোদন story lent to সাহিত্য here)
+					t.Errorf("%s: %s's column has a %s story", choice, k, a.Category)
+				}
+			}
+			if !own && inLead[k] {
+				t.Errorf("%s: %s's own story opens the page, not in its column", choice, k)
+			}
+		}
+	}
+}

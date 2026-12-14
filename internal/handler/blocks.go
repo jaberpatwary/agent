@@ -199,8 +199,9 @@ const categoryPoolSize = 300
 // The Daily Star's own sections do. Each keeps its own section's label.
 var borrowed = map[string][]string{
 	"literature": {"সাহিত্য", "নতুন বই", "কবি", "কবিতা", "লেখক", "উপন্যাস", "ছোটগল্প", "গল্পকার", "প্রকাশনা", "সংস্কৃতি", "চিত্রকলা", "চিত্রশিল্পী", "নাট্য", "বইমেলা", "বাংলা একাডেমি", "শিল্পকলা", "জাদুঘর", "ঐতিহ্য"},
-	"analysis":   {"বিশ্লেষণ", "প্রভাব", "ভবিষ্যৎ", "সংকট", "চ্যালেঞ্জ", "কৌশল", "সম্ভাবনা", "ঝুঁকি", "অর্থনীতি"},
-	"explainer":  {"কেন ", "কেন?", "কীভাবে", "যেভাবে", "কী?", "কারা ", "কারা?", "কোথায়", "কী হবে", "কী বলছে", "যা জানা", "জেনে নিন"},
+	// (not "প্রভাব", "সংকট", "অর্থনীতি": a cyclone's and gold's news were বিশ্লেষণ)
+	"analysis":  {"বিশ্লেষণ", "পর্যালোচনা"},
+	"explainer": {"কেন ", "কেন?", "কীভাবে", "যেভাবে", "কী?", "কারা ", "কারা?", "কোথায়", "কী হবে", "কী বলছে", "যা জানা", "জেনে নিন"},
 }
 
 // listStories returns up to max of a section's newest published stories
@@ -231,6 +232,14 @@ func (h *PublicHandler) categoryPool(category string) []domain.Article {
 // categoryPoolN is a section's stories from its newest n, as its page
 // shows them (the front page draws a chosen category's from fewer).
 func (h *PublicHandler) categoryPoolN(category string, n int) []domain.Article {
+	return h.sectionPool(category, n, true)
+}
+
+// sectionPool is a section's stories from its newest n: its own, those of
+// other sections whose headline fits it (borrowed), and, with lend, its
+// nearest section's when it has too few (not on the front page: a film
+// star's news is not সাহিত্য there).
+func (h *PublicHandler) sectionPool(category string, n int, lend bool) []domain.Article {
 	pool := h.withPhotos(h.listStories(category, n), 0)
 	words, ok := borrowed[category]
 	if !ok || len(pool) >= 40 {
@@ -244,7 +253,7 @@ func (h *PublicHandler) categoryPoolN(category string, n int) []domain.Article {
 	sort.SliceStable(pool, func(i, j int) bool { return pool[i].PublishedAt.After(pool[j].PublishedAt) })
 	// Still too few for its opening block: lean on the nearest section, as
 	// the front page's সংস্কৃতি and বিশ্লেষণ do.
-	if near, ok := nearestSection[category]; ok && len(pool) < minSectionStories {
+	if near, ok := nearestSection[category]; ok && lend && len(pool) < minSectionStories {
 		seen := map[string]bool{}
 		for _, a := range pool {
 			seen[a.ID.String()] = true

@@ -20,7 +20,7 @@
 
   <main role="main" class="main" id="main-content">
   {{ $l := .Articles }}
-  {{ if and (not $l) (not .Blocks) }}
+  {{ if and (not $l) (not .Blocks) (not .Cat) }}
     <div class="news-section section-spacer mt-5">
       <div class="row"><div class="column small-12">
         <div class="section-title-wrapper"><h2 class="section-title">{{ if .Query }}“{{ .Query }}”{{ else if .Category }}{{ categoryLabel .Category }}{{ else }}সর্বশেষ{{ end }}</h2></div>
@@ -34,6 +34,8 @@
 
   {{ else if .Front }}
     {{/* ======== FRONT PAGE: the sections of bangla.thedailystar.net, in its order ======== */}}
+    {{/* (Not when a choice's few stories are all its sections': মতামত alone.) */}}
+    {{ if $l }}
     <div class="news-section-layout-35 news-section section-spacer mt-5">
       <div class="row">
         <div class="column small-12">
@@ -104,6 +106,7 @@
         </div>
       </div>
     </div>
+    {{ end }}
 
     {{/* খেলা, বাণিজ্য, বিনোদন, জীবনযাপন side by side. (Each section of the page is a HomeSection, home.go:
          with a reader's choice of categories, a section may hold another category's stories, under its name.) */}}
