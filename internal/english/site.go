@@ -180,12 +180,14 @@ func (s *site) home(c *gin.Context) {
 	if c.Query("skip") != "" {
 		putAside(c)
 	}
-	all := s.latestIn(scopeOf(c), 200)
+	sc := scopeOf(c)
+	all := s.latestIn(sc, 200)
 	if len(all) == 0 {
 		s.render(c, http.StatusOK, "en_section.html", map[string]any{"Title": "News", "Empty": true})
 		return
 	}
-	blocks := fillHome(pageBlocks["home"], all)
+	// With a choice, the page keeps every block (blocks.go: fillHomeFor).
+	blocks := fillHomeFor(pageBlocks["home"], all, sc.homeTopics())
 	s.render(c, http.StatusOK, "en_home.html", map[string]any{"Blocks": blocks, "Canonical": "/en/"})
 }
 

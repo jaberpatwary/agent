@@ -39,7 +39,7 @@ func TestParseTopics(t *testing.T) {
 // menu is as it was.
 func TestTopicsInMenu(t *testing.T) {
 	chosen := render(t, "index.html", gin.H{"Front": true, "Topics": parseTopics("sports,education"),
-		"Cat": map[string][]domain.Article{"sports": testArticles("sports", 4)}, "Articles": testArticles("sports", 5), "Page": 1})
+		"Cat": sections(map[string][]domain.Article{"sports": testArticles("sports", 4)}), "Articles": testArticles("sports", 5), "Page": 1})
 	for _, want := range []string{`href="/?category=sports"`, `href="/?category=education"`, "ds-topics-bar", "খেলা, শিক্ষা", `action="/topics"`} {
 		if !strings.Contains(chosen, want) {
 			t.Errorf("page with a choice lacks %q", want)
@@ -50,11 +50,11 @@ func TestTopicsInMenu(t *testing.T) {
 			t.Errorf("page with a choice has %q", not)
 		}
 	}
-	plain := render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Articles": testArticles("bangladesh", 5), "Page": 1})
+	plain := render(t, "index.html", gin.H{"Front": true, "Cat": sections(map[string][]domain.Article{}), "Articles": testArticles("bangladesh", 5), "Page": 1})
 	if !strings.Contains(plain, `href="/?category=bangladesh"`) || strings.Contains(plain, "ds-topics-bar") || strings.Contains(plain, `href="/?category=education"`) {
 		t.Errorf("page with no choice changed its menu")
 	}
-	asked := render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Articles": testArticles("bangladesh", 5), "Page": 1, "AskTopics": true,
+	asked := render(t, "index.html", gin.H{"Front": true, "Cat": sections(map[string][]domain.Article{}), "Articles": testArticles("bangladesh", 5), "Page": 1, "AskTopics": true,
 		"TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}, {Key: "business", Label: "বাণিজ্য", Stories: 20}}})
 	for _, want := range []string{`class="ds-topics-ask"`, `name="cat" value="sports"`, "২২টি খবর", "data-topics-later", `name="all" value="1"`} {
 		if !strings.Contains(asked, want) {

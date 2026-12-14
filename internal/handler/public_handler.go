@@ -65,10 +65,6 @@ func (h *PublicHandler) withPhotos(list []domain.Article, max int) []domain.Arti
 	return out
 }
 
-// homeCategories are the front page's category blocks, in the Daily Star
-// Bangla layout: the blocks take the stories they need from each list.
-var homeCategories = []string{"bangladesh", "international", "opinion", "sports", "business", "entertainment", "lifestyle", "technology", "analysis", "literature", "education", "environment"}
-
 // Home renders the front page, a category, search results, or (at /latest)
 // every story newest first.
 func (h *PublicHandler) Home(c *gin.Context) {
@@ -127,31 +123,11 @@ func (h *PublicHandler) Home(c *gin.Context) {
 	}
 
 	front := page == 1 && category == "" && query == "" && !latest
-	cats := map[string][]domain.Article{}
+	var cats map[string]*HomeSection
 	if front {
-		// (With a choice of a few categories, the top of the page holds most
-		// of their newest stories: their blocks take those it does not.)
-		lead := part(articles, 0, 17)
-		for _, key := range homeCategories {
-			if !t.Shows(key) {
-				continue
-			}
-			if list, _, err := h.articleUC.List(1, 14, key, "published"); err == nil {
-				list = h.withPhotos(list, 0)
-				if t.Any() {
-					list = without(list, lead)
-				}
-				cats[key] = list
-			}
-		}
-		// সংস্কৃতি and বিশ্লেষণ are thin in the outlets' feeds; like The Daily
-		// Star's own সংস্কৃতি (arts, music, film), they take the stories the front page
-		// has not shown yet: বিনোদন beyond its column, মতামত beyond its box.
-		// (Not for a reader's choice: those are other categories' stories.)
-		if !t.Any() {
-			cats["literature"] = topUp(cats["literature"], part(cats["entertainment"], 5, 14), 12)
-			cats["analysis"] = topUp(cats["analysis"], part(cats["opinion"], 2, 14), 5)
-		}
+		// The page under its opening stories: every section, with a reader's
+		// choice too (home.go).
+		cats = h.frontSections(t, part(articles, 0, 17))
 	}
 	// A section page, as on The Daily Star: its sub-section blocks on the
 	// first page, then the stories they did not show as a list, 20 a page.

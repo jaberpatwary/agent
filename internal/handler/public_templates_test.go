@@ -36,10 +36,10 @@ func render(t *testing.T, name string, data any) string {
 
 func TestFrontPageFillsEveryDailyStarSection(t *testing.T) {
 	cats := map[string][]domain.Article{}
-	for _, k := range homeCategories {
+	for _, k := range homeKeys() {
 		cats[k] = testArticles(k, 14)
 	}
-	html := render(t, "index.html", gin.H{"Front": true, "Cat": cats, "MostRead": ranked(testArticles("sports", 5)),
+	html := render(t, "index.html", gin.H{"Front": true, "Cat": sections(cats), "MostRead": ranked(testArticles("sports", 5)),
 		"HeaderNews": testArticles("bangladesh", 3), "Articles": testArticles("bangladesh", 20), "Page": 1})
 	for _, want := range []string{"news-section-layout-35", "news-section-layout-36", "most-popular-layout-2", "news-section-layout-9",
 		"news-section-layout-3", "news-section-layout-30", "news-section-layout-31", "header-news-card", "/static/ds/logo.png",
@@ -55,9 +55,9 @@ func TestFrontPageFillsEveryDailyStarSection(t *testing.T) {
 }
 
 func TestFrontPageWithFewStoriesStillRenders(t *testing.T) {
-	render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{"sports": testArticles("sports", 1)},
+	render(t, "index.html", gin.H{"Front": true, "Cat": sections(map[string][]domain.Article{"sports": testArticles("sports", 1)}),
 		"Articles": testArticles("bangladesh", 3), "Page": 1})
-	render(t, "index.html", gin.H{"Front": true, "Cat": map[string][]domain.Article{}, "Page": 1})
+	render(t, "index.html", gin.H{"Front": true, "Cat": sections(map[string][]domain.Article{}), "Page": 1})
 }
 
 func TestSectionPageShowsEveryStoryOnce(t *testing.T) {
@@ -148,7 +148,7 @@ func TestOnlyTheMostReadTabAndTheArticleShowTheOutletsReads(t *testing.T) {
 	most[0].PopularOutlet, most[0].PopularRank, most[0].PopularHits = "Jugantor", 1, 19713
 	most[1].PopularOutlet, most[1].PopularRank = "BBC News বাংলা", 2
 	for _, page := range []gin.H{
-		{"Front": true, "Cat": map[string][]domain.Article{"sports": list[:5]}, "MostRead": most, "Articles": list, "Page": 1},
+		{"Front": true, "Cat": sections(map[string][]domain.Article{"sports": list[:5]}), "MostRead": most, "Articles": list, "Page": 1},
 		{"Category": "sports", "Articles": list, "MostRead": most, "Page": 1},
 	} {
 		html := render(t, "index.html", page)
@@ -178,4 +178,25 @@ func TestOnlyTheMostReadTabAndTheArticleShowTheOutletsReads(t *testing.T) {
 	if hitCount(999) != "৯৯৯" {
 		t.Error("hitCount groups only from thousands")
 	}
+}
+
+// homeKeys are the categories of the front page's sections.
+func homeKeys() []string {
+	keys := make([]string, len(homeSlots))
+	for i, sp := range homeSlots {
+		keys[i] = sp.key
+	}
+	return keys
+}
+
+// sections are the front page's sections with no choice of categories:
+// each its own category's stories, under its name.
+func sections(lists map[string][]domain.Article) map[string]*HomeSection {
+	out := map[string]*HomeSection{}
+	for _, sp := range homeSlots {
+		if len(lists[sp.key]) > 0 {
+			out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: lists[sp.key]}
+		}
+	}
+	return out
 }

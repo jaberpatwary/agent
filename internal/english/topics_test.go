@@ -287,3 +287,38 @@ func testContext(method, target, cookies string) *gin.Context {
 	}
 	return ctx
 }
+
+// With a choice, the front page keeps its blocks: Opinion and Feature,
+// with no stories of theirs, go to the chosen section, under its name and
+// then a sub-section's; no story twice.
+func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
+	sec, _ := findSection("sports")
+	var all []Article
+	for i := 0; i < 120; i++ {
+		all = append(all, story("sports", sec.Subs[i%len(sec.Subs)].Key, i, true))
+	}
+	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("sports").homeTopics())
+	if len(blocks) != len(pageBlocks["home"]) {
+		t.Fatalf("%d blocks, want %d", len(blocks), len(pageBlocks["home"]))
+	}
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		for _, a := range b.S {
+			if seen[a.ID.String()] {
+				t.Errorf("%s shown twice", a.Title)
+			}
+			seen[a.ID.String()] = true
+		}
+	}
+	if blocks[2].Title != "Sports" || blocks[2].Href != "/en/sports" || blocks[3].Title != sec.Subs[0].Label {
+		t.Errorf("Opinion's place: %q %s, Feature's: %q", blocks[2].Title, blocks[2].Href, blocks[3].Title)
+	}
+	for _, a := range blocks[3].S {
+		if a.Sub != sec.Subs[0].Key {
+			t.Errorf("%s under %s", a.Title, blocks[3].Title)
+		}
+	}
+	if plain := fillHome(pageBlocks["home"], all); len(plain) != len(pageBlocks["home"])-2 {
+		t.Errorf("with no choice: %d blocks", len(plain))
+	}
+}

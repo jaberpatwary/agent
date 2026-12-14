@@ -63,7 +63,7 @@ func TestMultimediaKeepsLastGoodCardsWhenTheSourceFails(t *testing.T) {
 
 func TestFrontPageShowsTheMultimediaSection(t *testing.T) {
 	cats := map[string][]domain.Article{}
-	for _, k := range homeCategories {
+	for _, k := range homeKeys() {
 		cats[k] = testArticles(k, 14)
 	}
 	videos := make([]MultimediaItem, 7)
@@ -71,7 +71,7 @@ func TestFrontPageShowsTheMultimediaSection(t *testing.T) {
 		videos[i] = MultimediaItem{Title: "ভিডিও " + string(rune('ক'+i)), URL: "https://bangla.thedailystar.net/star-multimedia/news-1",
 			Image: "https://bangla.thedailystar.net/a.jpg", When: "১৫ সেপ্টেম্বর ২০২৬", Label: "স্টার মাল্টিমিডিয়া"}
 	}
-	out := render(t, "index.html", map[string]any{"Front": true, "Cat": cats, "Multimedia": videos, "Articles": cats["bangladesh"], "MostRead": ranked(testArticles("sports", 5)), "Page": 1})
+	out := render(t, "index.html", map[string]any{"Front": true, "Cat": sections(cats), "Multimedia": videos, "Articles": cats["bangladesh"], "MostRead": ranked(testArticles("sports", 5)), "Page": 1})
 	if !strings.Contains(out, "স্টার মাল্টিমিডিয়া") {
 		t.Fatal("the section title is missing")
 	}
@@ -79,7 +79,7 @@ func TestFrontPageShowsTheMultimediaSection(t *testing.T) {
 		t.Fatalf("%d video cards, want 7", n)
 	}
 	// With no videos the section is left out rather than shown empty.
-	bare := render(t, "index.html", map[string]any{"Front": true, "Cat": cats, "Articles": cats["bangladesh"], "MostRead": ranked(testArticles("sports", 5)), "Page": 1})
+	bare := render(t, "index.html", map[string]any{"Front": true, "Cat": sections(cats), "Articles": cats["bangladesh"], "MostRead": ranked(testArticles("sports", 5)), "Page": 1})
 	if strings.Contains(bare, "star-multimedia") {
 		t.Fatal("an empty multimedia section was rendered")
 	}

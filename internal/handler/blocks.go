@@ -232,12 +232,18 @@ func (h *PublicHandler) listStories(category string, max int) []domain.Article {
 
 // categoryPool is the stories a section page shows, newest first.
 func (h *PublicHandler) categoryPool(category string) []domain.Article {
-	pool := h.withPhotos(h.listStories(category, categoryPoolSize), 0)
+	return h.categoryPoolN(category, categoryPoolSize)
+}
+
+// categoryPoolN is a section's stories from its newest n, as its page
+// shows them (the front page draws a chosen category's from fewer).
+func (h *PublicHandler) categoryPoolN(category string, n int) []domain.Article {
+	pool := h.withPhotos(h.listStories(category, n), 0)
 	words, ok := borrowed[category]
 	if !ok || len(pool) >= 40 {
 		return pool
 	}
-	for _, a := range h.withPhotos(h.listStories("", categoryPoolSize), 0) {
+	for _, a := range h.withPhotos(h.listStories("", n), 0) {
 		if a.Category != category && score(domain.Article{Title: a.Title}, words) > 0 {
 			pool = append(pool, a)
 		}
