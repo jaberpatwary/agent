@@ -125,9 +125,9 @@ func (h *PublicHandler) Home(c *gin.Context) {
 	front := page == 1 && category == "" && query == "" && !latest
 	var cats map[string]*HomeSection
 	if front {
-		// The page under its opening stories: every section, with a reader's
+		// The opening stories and every section under them, with a reader's
 		// choice too (home.go).
-		cats = h.frontSections(t, part(articles, 0, 17))
+		articles, cats = h.frontPage(t, articles)
 	}
 	// A section page, as on The Daily Star: its sub-section blocks on the
 	// first page, then the stories they did not show as a list, 20 a page.

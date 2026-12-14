@@ -117,7 +117,22 @@ type TopicOption struct {
 // stories (one of chosen stays, should it have none now), in topicOrder,
 // those of chosen checked. The counts are read again every ten minutes.
 func (h *PublicHandler) topicOptions(chosen Topics) []TopicOption {
+	counts := h.storyCounts()
+	var out []TopicOption
+	for _, k := range topicOrder {
+		mine := chosen.Any() && chosen.Shows(k)
+		if counts[k] > 0 || mine {
+			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k], Chosen: mine})
+		}
+	}
+	return out
+}
+
+// storyCounts are the categories' published stories, counted every ten
+// minutes at most.
+func (h *PublicHandler) storyCounts() map[string]int64 {
 	h.topicMu.Lock()
+	defer h.topicMu.Unlock()
 	if h.topicCounts == nil || time.Since(h.topicAt) > 10*time.Minute {
 		counts := map[string]int64{}
 		for _, k := range topicOrder {
@@ -127,16 +142,7 @@ func (h *PublicHandler) topicOptions(chosen Topics) []TopicOption {
 		}
 		h.topicCounts, h.topicAt = counts, time.Now()
 	}
-	counts := h.topicCounts
-	h.topicMu.Unlock()
-	var out []TopicOption
-	for _, k := range topicOrder {
-		mine := chosen.Any() && chosen.Shows(k)
-		if counts[k] > 0 || mine {
-			out = append(out, TopicOption{Key: k, Label: categoryLabel(k), Stories: counts[k], Chosen: mine})
-		}
-	}
-	return out
+	return h.topicCounts
 }
 
 // withTopics gives a page the reader's choice (the menu and the line under

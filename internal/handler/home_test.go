@@ -57,13 +57,18 @@ func sportsStories(n int) []domain.Article {
 func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 	all := append(sportsStories(200), testArticles("bangladesh", 30)...)
 	h := &PublicHandler{articleUC: storeUC{all: all}}
-	lead := all[:17]
-	got := h.frontSections(parseTopics("sports"), lead)
+	lead, got := h.frontPage(parseTopics("sports"), nil)
+	if len(lead) != 17 {
+		t.Fatalf("%d opening stories", len(lead))
+	}
 	if len(got) != len(homeSlots) {
 		t.Fatalf("%d sections, want %d", len(got), len(homeSlots))
 	}
 	seen := map[uuid.UUID]bool{}
 	for _, a := range lead {
+		if a.Category != "sports" || seen[a.ID] {
+			t.Errorf("opening story %q", a.Title)
+		}
 		seen[a.ID] = true
 	}
 	titles := map[string]string{}
@@ -101,33 +106,51 @@ func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 	}
 }
 
-// With two categories, each has its own section, and the others go to
-// them in turn; with none, each section is its own category's.
+// With two categories, a big one does not crowd out the other at the top:
+// the opening stories take them in turn; each has its own section, and the
+// others go to them in turn.
 func TestFrontPageSectionsTakeTurns(t *testing.T) {
-	all := append(sportsStories(120), testArticles("bangladesh", 80)...)
+	all := append(testArticles("bangladesh", 300), sportsStories(30)...)
+	all = append(all, testArticles("opinion", 3)...)
 	h := &PublicHandler{articleUC: storeUC{all: all}}
-	got := h.frontSections(parseTopics("bangladesh,sports"), nil)
+	lead, got := h.frontPage(parseTopics("bangladesh,sports"), nil)
+	n := map[string]int{}
+	for _, a := range lead[:12] {
+		n[a.Category]++
+	}
+	if n["bangladesh"] != 6 || n["sports"] != 6 || len(lead) != 17 {
+		t.Errorf("opening stories: %v of %d", n, len(lead))
+	}
 	if got["sports"].Title != "খেলা" || got["bangladesh"].Title != "সংবাদ" || got["business"].Href != "/?category=bangladesh" || got["entertainment"].Href != "/?category=sports" {
 		t.Errorf("sports %q, bangladesh %q, business %s, entertainment %s", got["sports"].Title, got["bangladesh"].Title, got["business"].Href, got["entertainment"].Href)
 	}
-	plain := h.frontSections(Topics{}, nil)
-	if plain["bangladesh"].Title != "সংবাদ" || plain["international"] != nil || len(plain["sports"].S) != 14 {
-		t.Errorf("with no choice: %+v", plain)
+}
+
+// Categories with few stories still have their sections under their names:
+// the opening stories leave them enough.
+func TestFrontPageFewStoriesKeepTheirSections(t *testing.T) {
+	all := append(testArticles("lifestyle", 9), testArticles("opinion", 3)...)
+	all = append(all, testArticles("bangladesh", 40)...)
+	h := &PublicHandler{articleUC: storeUC{all: all}}
+	lead, got := h.frontPage(parseTopics("opinion,lifestyle"), nil)
+	if len(lead) != 5 || got["opinion"] == nil || got["opinion"].Title != "মতামত" || len(got["opinion"].S) != 2 ||
+		got["lifestyle"] == nil || got["lifestyle"].Title != "জীবনযাপন" || len(got["lifestyle"].S) != 5 {
+		t.Errorf("%d opening stories; sections %+v", len(lead), got)
 	}
 }
 
-// A chosen category whose stories the opening ones took all of gives its
-// place to another; every category chosen is the page as it is.
-func TestFrontPageEmptyOwnPlaceAndEveryCategory(t *testing.T) {
-	op := testArticles("opinion", 2)
-	all := append(append([]domain.Article{}, op...), sportsStories(60)...)
+// Every category offered chosen (every one with stories) is the page as it
+// is with no choice.
+func TestFrontPageEveryCategoryChosen(t *testing.T) {
+	all := append(sportsStories(20), testArticles("bangladesh", 20)...)
 	h := &PublicHandler{articleUC: storeUC{all: all}}
-	got := h.frontSections(parseTopics("opinion,sports"), op)
-	if got["opinion"] == nil || got["opinion"].Href != "/?category=sports" {
-		t.Errorf("মতামত's place: %+v", got["opinion"])
+	newest := all[:20]
+	lead, got := h.frontPage(parseTopics("bangladesh,sports"), newest)
+	if len(lead) != 20 || got["bangladesh"].Title != "সংবাদ" || len(got["bangladesh"].S) != 14 || got["international"] != nil {
+		t.Errorf("%d opening stories; sections %+v", len(lead), got)
 	}
-	every := h.frontSections(parseTopics(strings.Join(topicOrder, ",")), op)
-	if every["opinion"] == nil || every["opinion"].Title != "মতামত" || len(every["opinion"].S) != 2 {
-		t.Errorf("every category chosen: মতামত %+v", every["opinion"])
+	plain := (&PublicHandler{articleUC: storeUC{all: all}}).plainSections()
+	if len(plain) != len(got) {
+		t.Errorf("%d sections, %d with no choice", len(got), len(plain))
 	}
 }

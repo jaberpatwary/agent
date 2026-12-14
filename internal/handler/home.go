@@ -41,55 +41,134 @@ type HomeSection struct {
 // page draws from.
 const homePoolSize = 150
 
-// frontSections fills the front page's sections under its opening stories
-// (lead).
+// frontPage is the front page's opening stories (index.html draws up to 17:
+// twelve, then five under সর্বশেষ beside them) and the sections under them;
+// newest are the page's stories as listed, newest first.
 //
-// With no choice of categories, each section shows its own category's
-// newest stories. With a choice, the page keeps every section: a chosen
+// With no choice of categories, or every category offered chosen, the
+// opening stories are the newest and each section shows its own category's
+// newest stories. With a choice, the opening stories are the chosen
+// categories' newest in turn (so one with many stories, বাংলাদেশ, does not
+// crowd out the others), then the newest of the rest; each category keeps
+// back enough for its own section. The page keeps every section: a chosen
 // category's in its own place, and the others given to the chosen
 // categories in turn, under the chosen category's name or one of its
 // sub-sections' (ক্রিকেট, ফুটবল), each with stories not shown yet (a chosen
-// category's own place too, when the opening stories took all of its). A
-// section nothing is left for is left out; every category chosen is no
-// choice here.
-func (h *PublicHandler) frontSections(t Topics, lead []domain.Article) map[string]*HomeSection {
-	out := map[string]*HomeSection{}
-	if !t.Any() || len(t.Keys) == len(topicOrder) { // (every category chosen: the page as it is)
-		lists := map[string][]domain.Article{}
-		for _, sp := range homeSlots {
-			if list, _, err := h.articleUC.List(1, 14, sp.key, "published"); err == nil {
-				lists[sp.key] = h.withPhotos(list, 0)
-			}
-		}
-		// সংস্কৃতি and বিশ্লেষণ are thin in the outlets' feeds; like The Daily
-		// Star's own সংস্কৃতি (arts, music, film), they take the stories the
-		// front page has not shown yet: বিনোদন beyond its column, মতামত beyond
-		// its box.
-		lists["literature"] = topUp(lists["literature"], part(lists["entertainment"], 5, 14), 12)
-		lists["analysis"] = topUp(lists["analysis"], part(lists["opinion"], 2, 14), 5)
-		for _, sp := range homeSlots {
-			if len(lists[sp.key]) > 0 {
-				out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: lists[sp.key]}
-			}
-		}
-		return out
+// category's own place too, when nothing of its own is left for it). A
+// section nothing is left for is left out.
+func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.Article, map[string]*HomeSection) {
+	if !t.Any() || h.choosesEvery(t) {
+		return newest, h.plainSections()
 	}
-
 	used := map[uuid.UUID]bool{}
-	for _, a := range lead {
-		used[a.ID] = true
-	}
 	feeds := make([]*homeFeed, 0, len(t.Keys))
-	byKey := map[string]*homeFeed{}
 	for _, k := range t.Keys {
-		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used}
+		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used, keep: minBlockStories}
+		for _, sp := range homeSlots {
+			if sp.key == k {
+				f.keep = sp.n
+			}
+		}
 		for i, sp := range categoryBlocks[k] {
 			if i > 0 && sp.Title != "" {
 				f.subs = append(f.subs, sp.Title)
 			}
 		}
 		feeds = append(feeds, f)
-		byKey[k] = f
+	}
+	lead := leadFor(feeds)
+	return lead, sectionsFor(feeds)
+}
+
+// choosesEvery tells whether a choice holds every category offered (those
+// with stories).
+func (h *PublicHandler) choosesEvery(t Topics) bool {
+	for k, n := range h.storyCounts() {
+		if n > 0 && !t.Shows(k) {
+			return false
+		}
+	}
+	return true
+}
+
+// plainSections are the front page's sections with no choice: each its own
+// category's newest stories.
+func (h *PublicHandler) plainSections() map[string]*HomeSection {
+	lists := map[string][]domain.Article{}
+	for _, sp := range homeSlots {
+		if list, _, err := h.articleUC.List(1, 14, sp.key, "published"); err == nil {
+			lists[sp.key] = h.withPhotos(list, 0)
+		}
+	}
+	// সংস্কৃতি and বিশ্লেষণ are thin in the outlets' feeds; like The Daily
+	// Star's own সংস্কৃতি (arts, music, film), they take the stories the
+	// front page has not shown yet: বিনোদন beyond its column, মতামত beyond
+	// its box.
+	lists["literature"] = topUp(lists["literature"], part(lists["entertainment"], 5, 14), 12)
+	lists["analysis"] = topUp(lists["analysis"], part(lists["opinion"], 2, 14), 5)
+	out := map[string]*HomeSection{}
+	for _, sp := range homeSlots {
+		if len(lists[sp.key]) > 0 {
+			out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: lists[sp.key]}
+		}
+	}
+	return out
+}
+
+// leadFor are a choice's opening stories: twelve, the chosen categories'
+// newest in turn, then five, the newest of the rest (সর্বশেষ). None takes
+// what a category keeps back for its own section.
+func leadFor(feeds []*homeFeed) []domain.Article {
+	left := make([]int, len(feeds)) // how many more the opening stories may take
+	at := make([]int, len(feeds))
+	for i, f := range feeds {
+		left[i] = len(f.pool) - f.keep
+	}
+	var lead []domain.Article
+	for moved := true; moved && len(lead) < 12; {
+		moved = false
+		for i, f := range feeds {
+			if len(lead) >= 12 || left[i] <= 0 || at[i] >= len(f.pool) {
+				continue
+			}
+			a := f.pool[at[i]]
+			at[i]++
+			moved = true
+			if !f.used[a.ID] {
+				f.used[a.ID] = true
+				left[i]--
+				lead = append(lead, a)
+			}
+		}
+	}
+	for len(lead) < 17 {
+		best := -1
+		for i, f := range feeds {
+			for at[i] < len(f.pool) && f.used[f.pool[at[i]].ID] {
+				at[i]++
+			}
+			if left[i] > 0 && at[i] < len(f.pool) && (best < 0 || f.pool[at[i]].PublishedAt.After(feeds[best].pool[at[best]].PublishedAt)) {
+				best = i
+			}
+		}
+		if best < 0 {
+			break
+		}
+		a := feeds[best].pool[at[best]]
+		feeds[best].used[a.ID] = true
+		left[best]--
+		lead = append(lead, a)
+	}
+	return lead
+}
+
+// sectionsFor are a choice's sections, from its categories' stories not
+// shown yet.
+func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
+	out := map[string]*HomeSection{}
+	byKey := map[string]*homeFeed{}
+	for _, f := range feeds {
+		byKey[f.key] = f
 	}
 	for _, sp := range homeSlots {
 		if f := byKey[sp.key]; f != nil {
@@ -122,6 +201,7 @@ type homeFeed struct {
 	pool  []domain.Article // newest first
 	subs  []string         // its sub-sections' titles not used yet
 	named bool             // a section under its own name is drawn
+	keep  int              // how many it keeps back from the opening stories for its own section
 	used  map[uuid.UUID]bool
 }
 
