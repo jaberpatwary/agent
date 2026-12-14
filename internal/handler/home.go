@@ -52,8 +52,11 @@ const homePoolSize = 150
 // newest stories. With a choice, the opening stories are the chosen
 // categories' newest in turn (so one with many stories, বাংলাদেশ, does not
 // crowd out the others), then the newest of the rest; each category keeps
-// back enough for its own section. A chosen category's section is in its
-// own place, and the other places go to the chosen categories in turn,
+// back enough for its own section. The four columns at the top (The Daily
+// Star's খেলা, বাণিজ্য, বিনোদন, জীবনযাপন) are the first four chosen
+// categories, each under its own name, as The Daily Star shows its
+// categories there. A chosen category's other section is in its own place
+// (বাংলাদেশ's is সংবাদ), and the other places go to the chosen categories in turn,
 // under the chosen category's name or one of its sub-sections' (ক্রিকেট,
 // ফুটবল), each with stories not shown yet (a chosen category's own place
 // too, when nothing of its own is left for it). No title is on the page
@@ -67,12 +70,15 @@ func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.A
 	used := map[uuid.UUID]bool{}
 	titles := map[string]bool{}
 	feeds := make([]*homeFeed, 0, len(t.Keys))
-	for _, k := range t.Keys {
+	for i, k := range t.Keys {
 		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used, titles: titles, keep: minBlockStories}
 		for _, sp := range homeSlots {
 			if sp.key == k {
 				f.keep = sp.n
 			}
+		}
+		if i < len(topColumns) && f.keep < topColumns[i].n {
+			f.keep = topColumns[i].n
 		}
 		for i, sp := range categoryBlocks[k] {
 			if i > 0 && sp.Title != "" {
@@ -189,6 +195,9 @@ func leadFor(feeds []*homeFeed) []domain.Article {
 	return lead
 }
 
+// topColumns are the four columns at the top of the front page.
+var topColumns = homeSlots[:4]
+
 // sectionsFor are a choice's sections, from its categories' stories not
 // shown yet.
 func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
@@ -197,27 +206,47 @@ func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
 	for _, f := range feeds {
 		byKey[f.key] = f
 	}
-	for _, sp := range homeSlots {
-		if f := byKey[sp.key]; f != nil {
-			f.named = true
+	// The top columns: the chosen categories by name.
+	for i, f := range feeds {
+		if i == len(topColumns) {
+			break
+		}
+		f.named = true
+		title := categoryLabel(f.key)
+		if s := f.take(topColumns[i].n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+			f.titles[title] = true
+			out[topColumns[i].key] = &HomeSection{Title: title, Href: "/?category=" + f.key, S: s}
+		}
+	}
+	// Then each chosen category's own place, under the title it has there.
+	for _, sp := range homeSlots[len(topColumns):] {
+		if f := byKey[sp.key]; f != nil && out[sp.key] == nil && !f.titles[sp.label()] {
 			if s := f.take(sp.n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+				f.named = f.named || sp.label() == categoryLabel(f.key)
 				f.titles[sp.label()] = true
 				out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: s}
 			}
 		}
 	}
+	// The other places in turn, a category not under its name yet first.
 	next := 0
 	for _, sp := range homeSlots {
 		if out[sp.key] != nil {
 			continue
 		}
-		for tries := 0; tries < len(feeds); tries++ {
-			f := feeds[next%len(feeds)]
-			next++
-			if sec := f.section(sp.n); sec != nil {
-				out[sp.key] = sec
+		var sec *HomeSection
+		for _, f := range feeds {
+			if !f.named {
+				sec = f.section(sp.n)
 				break
 			}
+		}
+		for tries := 0; sec == nil && tries < len(feeds); tries++ {
+			sec = feeds[next%len(feeds)].section(sp.n)
+			next++
+		}
+		if sec != nil {
+			out[sp.key] = sec
 		}
 	}
 	return out

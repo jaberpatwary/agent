@@ -124,10 +124,41 @@ func TestFrontPageSectionsTakeTurns(t *testing.T) {
 	if n["bangladesh"] != 6 || n["sports"] != 6 || len(lead) != 17 {
 		t.Errorf("opening stories: %v of %d", n, len(lead))
 	}
-	// (these বাংলাদেশ stories match none of its sub-sections: the places go
-	// to খেলা's)
-	if got["sports"].Title != "খেলা" || got["bangladesh"].Title != "সংবাদ" || got["business"].Title != "ক্রিকেট" || got["entertainment"].Title != "ফুটবল" {
-		t.Errorf("sports %q, bangladesh %q, business %q, entertainment %q", got["sports"].Title, got["bangladesh"].Title, got["business"].Title, got["entertainment"].Title)
+	// (the top columns: the two by name, then খেলা's sub-sections, these
+	// বাংলাদেশ stories matching none of its; বাংলাদেশ's own place, সংবাদ)
+	if got["sports"].Title != "বাংলাদেশ" || got["business"].Title != "খেলা" || got["entertainment"].Title != "ক্রিকেট" || got["lifestyle"].Title != "ফুটবল" || got["bangladesh"].Title != "সংবাদ" {
+		t.Errorf("columns %q %q %q %q, bangladesh %q", got["sports"].Title, got["business"].Title, got["entertainment"].Title, got["lifestyle"].Title, got["bangladesh"].Title)
+	}
+}
+
+// The four columns at the top are the chosen categories, by name, as The
+// Daily Star's are its খেলা, বাণিজ্য, বিনোদন, জীবনযাপন.
+func TestFrontPageTopColumnsAreTheChoice(t *testing.T) {
+	all := append(testArticles("bangladesh", 300), sportsStories(30)...)
+	all = append(all, testArticles("international", 50)...)
+	all = append(all, testArticles("opinion", 3)...)
+	all = append(all, testArticles("business", 40)...)
+	all = append(all, testArticles("entertainment", 40)...) // (not chosen: else every one is)
+	h := &PublicHandler{articleUC: storeUC{all: all}}
+	_, got := h.frontPage(parseTopics("bangladesh,international,opinion,sports"), nil)
+	for i, want := range []string{"বাংলাদেশ", "আন্তর্জাতিক", "মতামত", "খেলা"} {
+		if sec := got[topColumns[i].key]; sec == nil || sec.Title != want || len(sec.S) == 0 {
+			t.Errorf("column %d: %+v, want %s", i+1, sec, want)
+		}
+	}
+	if len(got["entertainment"].S) != 3 { // (all of মতামত's three)
+		t.Errorf("মতামত: %d stories", len(got["entertainment"].S))
+	}
+	// A fifth category is under its name further down.
+	_, got = h.frontPage(parseTopics("bangladesh,international,opinion,sports,business"), nil)
+	named := false
+	for k, sec := range got {
+		if sec.Title == "বাণিজ্য" {
+			named = k != "business" // (its own place is a top column, taken)
+		}
+	}
+	if !named {
+		t.Errorf("no বাণিজ্য section further down: %+v", got)
 	}
 }
 
@@ -138,8 +169,8 @@ func TestFrontPageFewStoriesKeepTheirSections(t *testing.T) {
 	all = append(all, testArticles("bangladesh", 40)...)
 	h := &PublicHandler{articleUC: storeUC{all: all}}
 	lead, got := h.frontPage(parseTopics("opinion,lifestyle"), nil)
-	if len(lead) != 5 || got["opinion"] == nil || got["opinion"].Title != "মতামত" || len(got["opinion"].S) != 2 ||
-		got["lifestyle"] == nil || got["lifestyle"].Title != "জীবনযাপন" || len(got["lifestyle"].S) != 5 {
+	if len(lead) != 4 || got["sports"] == nil || got["sports"].Title != "মতামত" || len(got["sports"].S) != 3 ||
+		got["business"] == nil || got["business"].Title != "জীবনযাপন" || len(got["business"].S) != 5 {
 		t.Errorf("%d opening stories; sections %+v", len(lead), got)
 	}
 }
