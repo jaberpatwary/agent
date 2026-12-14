@@ -58,9 +58,12 @@ func fillHome(specs []BlockSpec, all []Article) []Block { return fillHomeFor(spe
 // block yet, then in turn, under a chosen section's name or one of its
 // sub-sections' (Cricket, Football); before the last block (In Case You
 // Missed It) each chosen section with no block yet gets its own; the
-// untitled blocks take opinion too when the choice has nothing else.
+// untitled blocks take opinion too when the choice has nothing else. No
+// title is on the page twice: a place no title is left for is left out (In
+// Case You Missed It takes the stories).
 func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block {
 	u := used{}
+	titles := map[string]bool{}
 	var out []Block
 	next := 0
 	pick := func() *homeTopic {
@@ -76,9 +79,10 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 	for i, sp := range specs {
 		if i == len(specs)-1 {
 			for _, t := range topics {
-				if !t.named {
+				if !t.named && !titles[t.title] {
 					t.named = true
 					if s := u.take(all, t.own.Cards, t.ok); len(s) > 0 {
+						titles[t.title] = true
 						out = append(out, Block{Key: t.own.Key, Title: t.title, Href: t.href, S: s})
 					}
 				}
@@ -99,12 +103,13 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 		}
 		if len(s) == 0 && sp.Title != "" {
 			for tries := 0; tries < len(topics) && len(s) == 0; tries++ {
-				title, href, s = pick().block(u, all, sp.Cards)
+				title, href, s = pick().block(u, all, sp.Cards, titles)
 			}
 		}
 		if len(s) == 0 {
 			continue
 		}
+		titles[title] = true
 		out = append(out, Block{Key: sp.Key, Title: title, Href: href, S: s})
 	}
 	return out
@@ -112,7 +117,7 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 
 // homeTopic is a chosen section giving the front page a block: under its
 // own name first, then under its sub-sections' (each with a story of its
-// own at least), then under its name again.
+// own at least), never under a title the page has already.
 type homeTopic struct {
 	title, href string
 	ok          func(Article) bool
@@ -142,21 +147,26 @@ type homeSub struct {
 	ok          func(Article) bool
 }
 
-func (t *homeTopic) block(u used, all []Article, n int) (string, string, []Article) {
+func (t *homeTopic) block(u used, all []Article, n int, titles map[string]bool) (string, string, []Article) {
 	if !t.named {
 		t.named = true
-		if s := u.take(all, n, t.ok); len(s) > 0 {
-			return t.title, t.href, s
+		if !titles[t.title] {
+			if s := u.take(all, n, t.ok); len(s) > 0 {
+				return t.title, t.href, s
+			}
 		}
 	}
 	for len(t.subs) > 0 {
 		sub := t.subs[0]
 		t.subs = t.subs[1:]
+		if titles[sub.title] {
+			continue
+		}
 		if s := u.take(all, n, sub.ok); len(s) > 0 {
 			return sub.title, sub.href, s
 		}
 	}
-	return t.title, t.href, u.take(all, n, t.ok)
+	return "", "", nil
 }
 
 // homeTopics are a reader's choice as the front page's blocks take it: the

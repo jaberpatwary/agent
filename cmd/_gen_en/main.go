@@ -110,8 +110,9 @@ func outer(s *goquery.Selection) string {
 // --- blocks -----------------------------------------------------------------
 
 type gen struct {
-	n   int
-	out strings.Builder
+	n      int
+	out    strings.Builder
+	titled bool // the block's title is written
 }
 
 func (g *gen) card(c *goquery.Selection) {
@@ -165,7 +166,15 @@ func (g *gen) walk(s *goquery.Selection) {
 	s.Children().Each(func(_ int, ch *goquery.Selection) {
 		name := goquery.NodeName(ch)
 		if ch.HasClass("section-title-wrapper") {
-			g.out.WriteString("{{ if .Title }}<div class=\"section-title-wrapper\"><h2 class=\"section-title\"><a href=\"{{ .Href }}\"> {{ .Title }} </a></h2></div>{{ end }}\n")
+			// The block's title once: where The Daily Star heads each column
+			// of a block with a section of its own (layout 35), the block is
+			// one section here, and the other columns keep the rule, untitled.
+			if !g.titled {
+				g.titled = true
+				g.out.WriteString("{{ if .Title }}<div class=\"section-title-wrapper\"><h2 class=\"section-title\"><a href=\"{{ .Href }}\"> {{ .Title }} </a></h2></div>{{ end }}\n")
+			} else {
+				g.out.WriteString("{{ if .Title }}<div class=\"section-title-wrapper\" aria-hidden=\"true\"><h2 class=\"section-title\">&nbsp;</h2></div>{{ end }}\n")
+			}
 			return
 		}
 		if isHeading(name) && ch.Find(".card").Length() == 0 {

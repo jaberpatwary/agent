@@ -51,9 +51,9 @@ func sportsStories(n int) []domain.Article {
 	return out
 }
 
-// With one category chosen, the front page keeps every section: its own
-// under its name, the others under its sub-sections' names, then its name
-// again; no story twice, none from the opening stories.
+// With one category chosen, the front page has its section under its name
+// and others under its sub-sections' names, no title twice; the rest is
+// under আরও খবর; no story twice, none from the opening stories.
 func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 	all := append(sportsStories(200), testArticles("bangladesh", 30)...)
 	h := &PublicHandler{articleUC: storeUC{all: all}}
@@ -61,8 +61,8 @@ func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 	if len(lead) != 17 {
 		t.Fatalf("%d opening stories", len(lead))
 	}
-	if len(got) != len(homeSlots) {
-		t.Fatalf("%d sections, want %d", len(got), len(homeSlots))
+	if len(got) != 5 || got["more"] == nil || len(got["more"].S) != 20 || got["more"].Href != "/latest" {
+		t.Fatalf("%d sections: %v", len(got), got)
 	}
 	seen := map[uuid.UUID]bool{}
 	for _, a := range lead {
@@ -72,10 +72,13 @@ func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 		seen[a.ID] = true
 	}
 	titles := map[string]string{}
-	for _, sp := range homeSlots {
+	for _, sp := range append(homeSlots, homeSlot{key: "more", n: 20}) {
 		sec := got[sp.key]
+		if sec == nil {
+			continue
+		}
 		titles[sp.key] = sec.Title
-		if sec.Href != "/?category=sports" || len(sec.S) == 0 || len(sec.S) > sp.n {
+		if (sec.Href != "/?category=sports" && sp.key != "more") || len(sec.S) == 0 || len(sec.S) > sp.n {
 			t.Errorf("%s: %q %s, %d stories", sp.key, sec.Title, sec.Href, len(sec.S))
 		}
 		for _, a := range sec.S {
@@ -85,7 +88,7 @@ func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 			seen[a.ID] = true
 		}
 	}
-	if titles["sports"] != "খেলা" || titles["business"] != "ক্রিকেট" || titles["entertainment"] != "ফুটবল" || titles["lifestyle"] != "অন্যান্য খেলা" || titles["international"] != "খেলা" {
+	if titles["sports"] != "খেলা" || titles["business"] != "ক্রিকেট" || titles["entertainment"] != "ফুটবল" || titles["lifestyle"] != "অন্যান্য খেলা" || titles["more"] != "আরও খবর" {
 		t.Errorf("titles: %v", titles)
 	}
 	for _, a := range got["business"].S {
@@ -99,9 +102,9 @@ func TestFrontPageForOneCategoryKeepsEverySection(t *testing.T) {
 		}
 	}
 	out := render(t, "index.html", map[string]any{"Front": true, "Cat": got, "Articles": lead, "Page": 1, "Topics": parseTopics("sports")})
-	for _, want := range []string{"> খেলা <", "> ক্রিকেট <", "> ফুটবল <", "> অন্যান্য খেলা <", ">খেলা</a></li>", "news-section-layout-9", "news-section-layout-31"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("the page lacks %q", want)
+	for _, want := range []string{"খেলা", "ক্রিকেট", "ফুটবল", "অন্যান্য খেলা", "আরও খবর"} {
+		if n := strings.Count(out, "> "+want+" </a></h2>"); n != 1 {
+			t.Errorf("the page has the title %q %d times", want, n)
 		}
 	}
 }
@@ -121,8 +124,10 @@ func TestFrontPageSectionsTakeTurns(t *testing.T) {
 	if n["bangladesh"] != 6 || n["sports"] != 6 || len(lead) != 17 {
 		t.Errorf("opening stories: %v of %d", n, len(lead))
 	}
-	if got["sports"].Title != "খেলা" || got["bangladesh"].Title != "সংবাদ" || got["business"].Href != "/?category=bangladesh" || got["entertainment"].Href != "/?category=sports" {
-		t.Errorf("sports %q, bangladesh %q, business %s, entertainment %s", got["sports"].Title, got["bangladesh"].Title, got["business"].Href, got["entertainment"].Href)
+	// (these বাংলাদেশ stories match none of its sub-sections: the places go
+	// to খেলা's)
+	if got["sports"].Title != "খেলা" || got["bangladesh"].Title != "সংবাদ" || got["business"].Title != "ক্রিকেট" || got["entertainment"].Title != "ফুটবল" {
+		t.Errorf("sports %q, bangladesh %q, business %q, entertainment %q", got["sports"].Title, got["bangladesh"].Title, got["business"].Title, got["entertainment"].Title)
 	}
 }
 
@@ -152,5 +157,24 @@ func TestFrontPageEveryCategoryChosen(t *testing.T) {
 	plain := (&PublicHandler{articleUC: storeUC{all: all}}).plainSections()
 	if len(plain) != len(got) {
 		t.Errorf("%d sections, %d with no choice", len(got), len(plain))
+	}
+}
+
+// Whatever is chosen, no title is on the front page twice.
+func TestFrontPageNoTitleTwice(t *testing.T) {
+	all := append(testArticles("bangladesh", 300), sportsStories(60)...)
+	for _, k := range []string{"international", "education", "business", "entertainment", "lifestyle", "technology", "opinion", "environment"} {
+		all = append(all, testArticles(k, 40)...)
+	}
+	h := &PublicHandler{articleUC: storeUC{all: all}}
+	for _, choice := range []string{"sports", "bangladesh", "bangladesh,sports", "international,education,business", "entertainment,lifestyle", "opinion", "bangladesh,international,opinion,sports"} {
+		_, got := h.frontPage(parseTopics(choice), nil)
+		seen := map[string]string{}
+		for k, sec := range got {
+			if other, ok := seen[sec.Title]; ok {
+				t.Errorf("%s: %q in %s and %s", choice, sec.Title, k, other)
+			}
+			seen[sec.Title] = k
+		}
 	}
 }

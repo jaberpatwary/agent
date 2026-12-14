@@ -359,3 +359,35 @@ func TestHomeGivesEveryChosenSectionItsBlock(t *testing.T) {
 		t.Errorf("stories by section: %v", count)
 	}
 }
+
+// Whatever is chosen, no title is on the English front page twice, and a
+// block of four columns (Opinion) is headed once.
+func TestHomeNoTitleTwice(t *testing.T) {
+	var all []Article
+	i := 0
+	for _, sec := range []string{"news", "opinion", "business", "sports", "lifestyle", "culture"} {
+		s, _ := findSection(sec)
+		for k := 0; k < 60; k++ {
+			sub := ""
+			if len(s.Subs) > 0 {
+				sub = s.Subs[k%len(s.Subs)].Key
+			}
+			all = append(all, story(sec, sub, i, true))
+			i++
+		}
+	}
+	for _, sc := range []scope{newEnScope("sports"), newScope("sports"), newEnScope("opinion,sports"), newScope("bangladesh"), newEnScope("news,business,sports,lifestyle,culture")} {
+		blocks := fillHomeFor(pageBlocks["home"], sc.only(all), sc.homeTopics())
+		seen := map[string]bool{}
+		for _, b := range blocks {
+			if b.Title != "" && seen[b.Title] {
+				t.Errorf("%v: %q twice", sc.keys, b.Title)
+			}
+			seen[b.Title] = true
+		}
+	}
+	home := draw(t, "en_home.html", map[string]any{"Blocks": fillHome(pageBlocks["home"], all)})
+	if n := strings.Count(home, "> Opinion </a>"); n != 1 {
+		t.Errorf("Opinion headed %d times", n)
+	}
+}

@@ -292,6 +292,20 @@
     {{ with index .Cat "education" }}{{ template "section31" . }}{{ end }}
     {{ with index .Cat "environment" }}{{ template "section31" . }}{{ end }}
 
+    {{/* আরও খবর: with a choice of categories, their stories no section above had room for (home.go), rows of five. */}}
+    {{ with index .Cat "more" }}
+    <div class="news-section-layout-31 news-section section-spacer ">
+      <div class="row">
+        <div class="column small-12">
+          <div class="section-title-wrapper"><h2 class="section-title"><a href="{{ .Href }}"> {{ .Title }} </a></h2></div>
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            {{ range .S }}{{ template "card_31" . }}{{ end }}
+          </div>
+        </div>
+      </div>
+    </div>
+    {{ end }}
+
     {{/* স্টার মাল্টিমিডিয়া: two large videos, then a row of five. */}}
     {{ with .Multimedia }}
     <div class="news-section-layout-30 news-section section-spacer ">

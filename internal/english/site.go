@@ -192,18 +192,39 @@ func (s *site) home(c *gin.Context) {
 	s.render(c, http.StatusOK, "en_home.html", map[string]any{"Blocks": blocks, "Canonical": "/en/"})
 }
 
-// homePool is the stories the front page draws from: the newest 200; with
-// a choice, each chosen section's newest 120, the sections in turn, so one
-// with many stories (News) does not crowd out the others.
+// homePool is the stories the front page draws from: the newest 200, then
+// Opinion's and Feature's own newest (the newest 200 hold few of theirs: its
+// four columns stood half empty); with a choice, each chosen section's
+// newest 120, the sections in turn, so one with many stories (News) does
+// not crowd out the others.
 func (s *site) homePool(sc scope) []Article {
 	if !sc.on() {
-		return s.latestIn(sc, 200)
+		all := s.latestIn(sc, 200)
+		for _, more := range [][]Article{s.stories(sc, "opinion", "", 20), s.stories(sc, "lifestyle", "", 12), s.stories(sc, "culture", "", 12)} {
+			all = appendNew(all, more)
+		}
+		return all
 	}
 	lists := make([][]Article, 0, len(sc.keys))
 	for _, k := range sc.keys {
 		lists = append(lists, s.latestIn(sc.single(k), 120))
 	}
 	return interleave(lists)
+}
+
+// appendNew is list with the stories of more it lacks.
+func appendNew(list, more []Article) []Article {
+	seen := make(map[string]bool, len(list))
+	for _, a := range list {
+		seen[a.ID.String()] = true
+	}
+	for _, a := range more {
+		if !seen[a.ID.String()] {
+			seen[a.ID.String()] = true
+			list = append(list, a)
+		}
+	}
+	return list
 }
 
 // interleave takes the lists' first stories, then their second ones, and

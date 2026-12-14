@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"sort"
+
 	"github.com/google/uuid"
 
 	"bangla-news-aggregator/internal/domain"
@@ -50,20 +52,23 @@ const homePoolSize = 150
 // newest stories. With a choice, the opening stories are the chosen
 // categories' newest in turn (so one with many stories, বাংলাদেশ, does not
 // crowd out the others), then the newest of the rest; each category keeps
-// back enough for its own section. The page keeps every section: a chosen
-// category's in its own place, and the others given to the chosen
-// categories in turn, under the chosen category's name or one of its
-// sub-sections' (ক্রিকেট, ফুটবল), each with stories not shown yet (a chosen
-// category's own place too, when nothing of its own is left for it). A
-// section nothing is left for is left out.
+// back enough for its own section. A chosen category's section is in its
+// own place, and the other places go to the chosen categories in turn,
+// under the chosen category's name or one of its sub-sections' (ক্রিকেট,
+// ফুটবল), each with stories not shown yet (a chosen category's own place
+// too, when nothing of its own is left for it). No title is on the page
+// twice: a place no title is left for is left out, and the stories no
+// section has room for (twenty at most) are under আরও খবর at the end
+// (sections["more"]).
 func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.Article, map[string]*HomeSection) {
 	if !t.Any() || h.choosesEvery(t) {
 		return newest, h.plainSections()
 	}
 	used := map[uuid.UUID]bool{}
+	titles := map[string]bool{}
 	feeds := make([]*homeFeed, 0, len(t.Keys))
 	for _, k := range t.Keys {
-		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used, keep: minBlockStories}
+		f := &homeFeed{key: k, pool: h.categoryPoolN(k, homePoolSize), used: used, titles: titles, keep: minBlockStories}
 		for _, sp := range homeSlots {
 			if sp.key == k {
 				f.keep = sp.n
@@ -77,7 +82,29 @@ func (h *PublicHandler) frontPage(t Topics, newest []domain.Article) ([]domain.A
 		feeds = append(feeds, f)
 	}
 	lead := leadFor(feeds)
-	return lead, sectionsFor(feeds)
+	sections := sectionsFor(feeds)
+	if more := moreFor(feeds, 20); len(more) > 0 {
+		sections["more"] = &HomeSection{Title: "আরও খবর", Href: "/latest", S: more}
+	}
+	return lead, sections
+}
+
+// moreFor are up to n of the feeds' stories not shown yet, newest first.
+func moreFor(feeds []*homeFeed, n int) []domain.Article {
+	var out []domain.Article
+	for _, f := range feeds {
+		for _, a := range f.pool {
+			if !f.used[a.ID] {
+				f.used[a.ID] = true
+				out = append(out, a)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].PublishedAt.After(out[j].PublishedAt) })
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
 }
 
 // choosesEvery tells whether a choice holds every category offered (those
@@ -174,6 +201,7 @@ func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
 		if f := byKey[sp.key]; f != nil {
 			f.named = true
 			if s := f.take(sp.n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+				f.titles[sp.label()] = true
 				out[sp.key] = &HomeSection{Title: sp.label(), Href: "/?category=" + sp.key, S: s}
 			}
 		}
@@ -197,12 +225,13 @@ func sectionsFor(feeds []*homeFeed) map[string]*HomeSection {
 
 // homeFeed is a chosen category giving the front page its stories.
 type homeFeed struct {
-	key   string
-	pool  []domain.Article // newest first
-	subs  []string         // its sub-sections' titles not used yet
-	named bool             // a section under its own name is drawn
-	keep  int              // how many it keeps back from the opening stories for its own section
-	used  map[uuid.UUID]bool
+	key    string
+	pool   []domain.Article // newest first
+	subs   []string         // its sub-sections' titles not used yet
+	named  bool             // a section under its own name is drawn
+	keep   int              // how many it keeps back from the opening stories for its own section
+	used   map[uuid.UUID]bool
+	titles map[string]bool // the page's titles so far
 }
 
 // take is up to n of the feed's stories not shown yet that ok accepts, and
@@ -229,14 +258,16 @@ func (f *homeFeed) take(n, least int, ok func(domain.Article) bool) []domain.Art
 // section is the feed's next section of n stories: under the category's
 // own name first, if none is drawn yet; then under its sub-sections' names,
 // each with the stories its keywords find (at least three, or n when less);
-// then under its name again, with its newest stories not shown yet.
+// none under a title the page has already.
 func (f *homeFeed) section(n int) *HomeSection {
 	href := "/?category=" + f.key
-	any := func(domain.Article) bool { return true }
 	if !f.named {
 		f.named = true
-		if s := f.take(n, 1, any); len(s) > 0 {
-			return &HomeSection{Title: categoryLabel(f.key), Href: href, S: s}
+		if title := categoryLabel(f.key); !f.titles[title] {
+			if s := f.take(n, 1, func(domain.Article) bool { return true }); len(s) > 0 {
+				f.titles[title] = true
+				return &HomeSection{Title: title, Href: href, S: s}
+			}
 		}
 	}
 	least := 3
@@ -250,17 +281,21 @@ func (f *homeFeed) section(n int) *HomeSection {
 		if isCatchAll(title) {
 			others := f.allSubs(title)
 			match = func(a domain.Article) bool { return !wantedLater(a, others) }
+			if title == "অন্যান্য" { // (বিনোদন's, জীবনযাপন's: say whose)
+				title += " " + categoryLabel(f.key)
+			}
 		} else if words := subsectionKeywords[title]; len(words) > 0 {
 			match = func(a domain.Article) bool { return score(a, words) > 0 }
 		} else {
 			continue
 		}
+		if f.titles[title] {
+			continue
+		}
 		if s := f.take(n, least, match); s != nil {
+			f.titles[title] = true
 			return &HomeSection{Title: title, Href: href, S: s}
 		}
-	}
-	if s := f.take(n, 1, any); len(s) > 0 {
-		return &HomeSection{Title: categoryLabel(f.key), Href: href, S: s}
 	}
 	return nil
 }
