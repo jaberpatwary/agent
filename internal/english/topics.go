@@ -92,6 +92,14 @@ func newScope(raw string) scope {
 
 func (sc scope) on() bool { return len(sc.keys) > 0 }
 
+// single is the choice of its key k alone.
+func (sc scope) single(k string) scope {
+	if sc.here {
+		return scope{keys: []string{k}, pairs: []pair{{k, ""}}, here: true}
+	}
+	return scope{keys: []string{k}, pairs: topicPairs[k]}
+}
+
 // allows tells whether a story of a section and sub-section is shown.
 func (sc scope) allows(section, sub string) bool {
 	if !sc.on() {

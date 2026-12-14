@@ -322,3 +322,40 @@ func TestHomeKeepsItsBlocksForAChoice(t *testing.T) {
 		t.Errorf("with no choice: %d blocks", len(plain))
 	}
 }
+
+// With several sections chosen, one with many stories (News) does not
+// crowd out the others: the opening blocks take each in turn, and every
+// chosen section has a block under its name.
+func TestHomeGivesEveryChosenSectionItsBlock(t *testing.T) {
+	var news, business, sports []Article
+	for i := 0; i < 120; i++ {
+		news = append(news, story("news", "politics", i, true))
+		business = append(business, story("business", "economy", 1000+i, true))
+		sports = append(sports, story("sports", "cricket", 2000+i, true))
+	}
+	all := interleave([][]Article{news, business, sports})
+	if len(all) != 360 || all[0].Section != "news" || all[1].Section != "business" || all[2].Section != "sports" {
+		t.Fatalf("interleaved: %d, %s %s %s", len(all), all[0].Section, all[1].Section, all[2].Section)
+	}
+	blocks := fillHomeFor(pageBlocks["home"], all, newEnScope("news,business,sports").homeTopics())
+	got := map[string]Block{}
+	count := map[string]int{}
+	for _, b := range blocks {
+		got[b.Title] = b
+		for _, a := range b.S {
+			count[a.Section]++
+		}
+	}
+	for _, want := range []string{"News", "Business", "Sports"} {
+		b, ok := got[want]
+		if !ok || len(b.S) == 0 || b.S[0].Section != strings.ToLower(want) {
+			t.Errorf("no block of its own for %s: %+v", want, b.Title)
+		}
+	}
+	if got["Sports"].Key != "en_sports_0" || blocks[len(blocks)-1].Title != "In Case You Missed It" {
+		t.Errorf("Sports in %s; last block %q", got["Sports"].Key, blocks[len(blocks)-1].Title)
+	}
+	if count["sports"] < 20 || count["business"] < 20 {
+		t.Errorf("stories by section: %v", count)
+	}
+}

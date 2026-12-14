@@ -51,16 +51,39 @@ func (u used) take(pool []Article, n int, ok func(Article) bool) []Article {
 func fillHome(specs []BlockSpec, all []Article) []Block { return fillHomeFor(specs, all, nil) }
 
 // fillHomeFor fills the front page for a reader's choice (topics; none for
-// every story, all being the choice's stories): the page keeps every block.
-// Opinion and Feature, when the choice has no stories of theirs, are given
-// to the chosen sections in turn, under a chosen section's name or one of
-// its sub-sections' (Cricket, Football); the untitled blocks take opinion
-// too when the choice has nothing else.
+// every story, all being the choice's stories, each chosen section's in
+// turn: site.homePool): the page keeps every block, and each chosen section
+// has one under its name. Opinion and Feature, when the choice has no
+// stories of theirs, are given to the chosen sections, first to one with no
+// block yet, then in turn, under a chosen section's name or one of its
+// sub-sections' (Cricket, Football); before the last block (In Case You
+// Missed It) each chosen section with no block yet gets its own; the
+// untitled blocks take opinion too when the choice has nothing else.
 func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block {
 	u := used{}
 	var out []Block
 	next := 0
-	for _, sp := range specs {
+	pick := func() *homeTopic {
+		for _, t := range topics {
+			if !t.named {
+				return t
+			}
+		}
+		t := topics[next%len(topics)]
+		next++
+		return t
+	}
+	for i, sp := range specs {
+		if i == len(specs)-1 {
+			for _, t := range topics {
+				if !t.named {
+					t.named = true
+					if s := u.take(all, t.own.Cards, t.ok); len(s) > 0 {
+						out = append(out, Block{Key: t.own.Key, Title: t.title, Href: t.href, S: s})
+					}
+				}
+			}
+		}
 		var s []Article
 		title, href := sp.Title, "/en/todays-news"
 		switch strings.ToLower(sp.Title) {
@@ -76,9 +99,7 @@ func fillHomeFor(specs []BlockSpec, all []Article, topics []*homeTopic) []Block 
 		}
 		if len(s) == 0 && sp.Title != "" {
 			for tries := 0; tries < len(topics) && len(s) == 0; tries++ {
-				t := topics[next%len(topics)]
-				next++
-				title, href, s = t.block(u, all, sp.Cards)
+				title, href, s = pick().block(u, all, sp.Cards)
 			}
 		}
 		if len(s) == 0 {
@@ -96,11 +117,25 @@ type homeTopic struct {
 	title, href string
 	ok          func(Article) bool
 	subs        []homeSub // not used yet
-	named       bool
+	named       bool      // a block has its name
+	own         BlockSpec // its block when no other is given it
 }
 
-// ownHomeBlock are the choices Opinion and Feature show (here and there).
-var ownHomeBlock = map[string]bool{"opinion": true, "lifestyle": true, "culture": true, "entertainment": true, "literature": true}
+// ownHomeBlock are the choices the front page's Opinion has the name of
+// (here and there).
+var ownHomeBlock = map[string]bool{"opinion": true}
+
+// sectionBlock is a chosen section's own block on the front page: its
+// page's opening block, where that is drawn with a title, else News's.
+func sectionBlock(section string) BlockSpec {
+	switch section {
+	case "news", "opinion", "business", "sports", "culture":
+		if b := pageBlocks[section]; len(b) > 0 {
+			return b[0]
+		}
+	}
+	return pageBlocks["news"][0]
+}
 
 type homeSub struct {
 	title, href string
@@ -136,7 +171,7 @@ func (sc scope) homeTopics() []*homeTopic {
 				continue
 			}
 			key := k
-			t := &homeTopic{title: sec.Label, href: "/en/" + key, ok: func(a Article) bool { return a.Section == key }, named: ownHomeBlock[key]}
+			t := &homeTopic{title: sec.Label, href: "/en/" + key, ok: func(a Article) bool { return a.Section == key }, named: ownHomeBlock[key], own: sectionBlock(key)}
 			for _, b := range sec.Subs {
 				sub := b.Key
 				t.subs = append(t.subs, homeSub{b.Label, "/en/" + key + "/" + sub, func(a Article) bool { return a.Section == key && a.Sub == sub }})
@@ -153,7 +188,7 @@ func (sc scope) homeTopics() []*homeTopic {
 			href += "/" + ps[0].sub
 		}
 		one := scope{keys: []string{k}, pairs: ps}
-		out = append(out, &homeTopic{title: topicTitles[k], href: href, ok: func(a Article) bool { return one.allows(a.Section, a.Sub) }, named: ownHomeBlock[k]})
+		out = append(out, &homeTopic{title: topicTitles[k], href: href, ok: func(a Article) bool { return one.allows(a.Section, a.Sub) }, named: ownHomeBlock[k], own: sectionBlock(ps[0].section)})
 	}
 	return out
 }

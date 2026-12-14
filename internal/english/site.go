@@ -181,14 +181,50 @@ func (s *site) home(c *gin.Context) {
 		putAside(c)
 	}
 	sc := scopeOf(c)
-	all := s.latestIn(sc, 200)
+	all := s.homePool(sc)
 	if len(all) == 0 {
 		s.render(c, http.StatusOK, "en_section.html", map[string]any{"Title": "News", "Empty": true})
 		return
 	}
-	// With a choice, the page keeps every block (blocks.go: fillHomeFor).
+	// With a choice, the page keeps every block, and each chosen section
+	// has one of its own (blocks.go: fillHomeFor).
 	blocks := fillHomeFor(pageBlocks["home"], all, sc.homeTopics())
 	s.render(c, http.StatusOK, "en_home.html", map[string]any{"Blocks": blocks, "Canonical": "/en/"})
+}
+
+// homePool is the stories the front page draws from: the newest 200; with
+// a choice, each chosen section's newest 120, the sections in turn, so one
+// with many stories (News) does not crowd out the others.
+func (s *site) homePool(sc scope) []Article {
+	if !sc.on() {
+		return s.latestIn(sc, 200)
+	}
+	lists := make([][]Article, 0, len(sc.keys))
+	for _, k := range sc.keys {
+		lists = append(lists, s.latestIn(sc.single(k), 120))
+	}
+	return interleave(lists)
+}
+
+// interleave takes the lists' first stories, then their second ones, and
+// so on, each story once.
+func interleave(lists [][]Article) []Article {
+	seen := map[string]bool{}
+	var out []Article
+	for i, more := 0, true; more; i++ {
+		more = false
+		for _, l := range lists {
+			if i >= len(l) {
+				continue
+			}
+			more = true
+			if id := l[i].ID.String(); !seen[id] {
+				seen[id] = true
+				out = append(out, l[i])
+			}
+		}
+	}
+	return out
 }
 
 func (s *site) section(c *gin.Context) {
