@@ -196,6 +196,12 @@ func (g *gen) walk(s *goquery.Selection) {
 			g.card(ch)
 			return
 		}
+		// The Daily Star's ad column beside the top news: kept, with the
+		// portal's own ads (web/en/templates/ads.html) in it.
+		if name == "aside" && ch.Find(".card").Length() == 0 && ch.Find("[id^='js-dfp-tag-']").Length() > 0 {
+			fmt.Fprintf(&g.out, "<aside class=%q>\n<div class=%q>\n{{ template \"en_ads\" }}\n</div>\n</aside>\n", attr(ch, "class"), attr(ch.Children().First(), "class"))
+			return
+		}
 		if ch.Find(".card").Length() == 0 {
 			return
 		}

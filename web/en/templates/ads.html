@@ -1,0 +1,11 @@
+{{/* The three ads beside the top news, where www.thedailystar.net shows
+     its eh_two_banner, eh_three_banner and eh_campaign_banner (300×250 each).
+     They are kept as pictures in web/en/static/ads, so every visit shows the
+     same three ads. Written by hand: cmd/_gen_en puts this template where
+     The Daily Star's ad column is. To change an ad, replace its picture or
+     its line below. */}}
+{{ define "en_ads" }}
+<div id="js-dfp-tag-eh_two_banner"><img src="/en/static/ads/ific-50.png" width="300" height="250" alt="Advertisement: IFIC Bank"></div>
+<div id="js-dfp-tag-eh_three_banner"><img src="/en/static/ads/bizli-cables.png" width="300" height="250" alt="Advertisement: Bizli Cables"></div>
+<div id="js-dfp-tag-eh_campaign_banner"><img src="/en/static/ads/tiffoon.png" width="300" height="250" alt="Advertisement: Tiffoon"></div>
+{{ end }}

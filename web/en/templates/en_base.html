@@ -9,6 +9,29 @@
   <link rel="stylesheet" href="/en/static/en.css?v=6">
   {{ with .Canonical }}<link rel="canonical" href="{{ . }}">{{ end }}
   {{ with .TopicsCSS }}<style>{{ . }}</style>{{ end }}
+  <script>
+    /* A reload opens the page at its top, as on the Bangla portal (the
+       browser would keep the reader where they were, so a reload looked
+       like nothing happened); Back returns to where the reader was. */
+    (function () {
+      try {
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+        var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+        var key = 'en-scroll:' + location.pathname + location.search;
+        var target = nav.type === 'back_forward' ? (parseInt(sessionStorage.getItem(key), 10) || 0) : 0;
+        var moved = false;
+        ['wheel', 'touchstart', 'keydown'].forEach(function (ev) {
+          window.addEventListener(ev, function () { moved = true; }, { passive: true, once: true });
+        });
+        function place() { if (!moved) window.scrollTo(0, target); }
+        window.addEventListener('DOMContentLoaded', place);
+        window.addEventListener('load', place);
+        window.addEventListener('pagehide', function () {
+          try { sessionStorage.setItem(key, String(window.scrollY)); } catch (e) {}
+        });
+      } catch (e) {}
+    })();
+  </script>
 {{ end }}
 
 {{/* The masthead, menu bar and mega menu (generated chrome.html). */}}
