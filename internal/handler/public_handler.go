@@ -150,8 +150,13 @@ func (h *PublicHandler) Home(c *gin.Context) {
 		videos = multimedia.get()
 	}
 
+	fewStories := ""
+	if front {
+		fewStories = h.fewStories(t) // (the line under the menu: choosing more fills the page)
+	}
 	c.HTML(http.StatusOK, "index.html", h.withTopics(c, t, gin.H{
 		"Front":        front,
+		"FewStories":   fewStories,
 		"Multimedia":   videos,
 		"Blocks":       blocks,
 		"TabBeside":    len(blocks) > 0 && (blocks[0].Layout == 8 || blocks[0].Layout == 9),

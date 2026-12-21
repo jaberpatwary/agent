@@ -283,7 +283,7 @@ func asksTopics(c *gin.Context) bool {
 	if raw, err := c.Cookie(enTopicsCookie); err == nil && raw != "" {
 		return false
 	}
-	if c.Query("skip") != "" {
+	if c.Query("skip") != "" || domain.IsBot(c.Request) { // crawlers and link previews: the pages themselves
 		return false
 	}
 	_, err := c.Cookie(enTopicsAskedCookie)
@@ -297,7 +297,7 @@ func asksTopics(c *gin.Context) bool {
 // they come from this portal's own pages (its
 // logo, the choice just saved). ?skip=1 shows the front page whatever.
 func asksFirst(c *gin.Context) bool {
-	if c.Query("skip") != "" {
+	if c.Query("skip") != "" || domain.IsBot(c.Request) { // crawlers and link previews: the front page
 		return false
 	}
 	if c.Query("from") == "bn" || domain.Entering(c.Request) {

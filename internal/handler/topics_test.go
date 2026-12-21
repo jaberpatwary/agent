@@ -180,7 +180,36 @@ func TestFrontPageAsksFirst(t *testing.T) {
 			t.Errorf("by a service worker, Referer %q: asks %v", c.referer, got)
 		}
 	}
+	// Crawlers and link previews keep no cookies and send no Sec-Fetch-Site:
+	// they get the front page, not the question; a phone's browser does ask.
+	for _, c := range []struct {
+		ua   string
+		asks bool
+	}{
+		{"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", false},
+		{"Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", false},
+		{"facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", false},
+		{"WhatsApp/2.23.20.0", false},
+		{"Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", false},
+		{"Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", false},
+		{"TelegramBot (like TwitterBot)", false},
+		{"Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", true},
+		{"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", true},
+	} {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest("GET", "http://localhost:8082/", nil)
+		ctx.Request.Header.Set("User-Agent", c.ua)
+		if got := asksFirst(ctx, topicsOf(ctx)); got != c.asks {
+			t.Errorf("%q: asks %v", c.ua, got)
+		}
+		if got := (&PublicHandler{topicCounts: map[string]int64{}, topicAt: time.Now()}).withTopics(ctx, Topics{}, gin.H{})["AskTopics"] == true; got != c.asks {
+			t.Errorf("%q: the first visit's box %v", c.ua, got)
+		}
+	}
 	page := render(t, "topics.html", gin.H{"Start": true, "Next": "/", "TopicOptions": []TopicOption{{Key: "sports", Label: "খেলা", Stories: 22}}})
+	if !strings.Contains(page, "<title>কোন বিষয়ের খবর দেখতে চান? |") {
+		t.Errorf("the start page's title is not its question")
+	}
 	if !strings.Contains(page, `href="/?skip=1">না বেছে প্রথম পাতায় যান`) || strings.Contains(page, "noindex") {
 		t.Errorf("the start page has no way to the front page without choosing, or is kept out of search")
 	}
@@ -258,5 +287,55 @@ func TestWithoutAndFillUp(t *testing.T) {
 	}
 	if list[1].Category != "sports" || got[0].ID != list[0].ID || len(fillUp(nil, list, list[0].ID, 2)) != 2 {
 		t.Errorf("fillUp changed its list")
+	}
+}
+
+// Saving a choice from a form that names no page to go back to (the first
+// visit's box, the line's "সব খবর দেখুন", on every page) goes back to the
+// page it was sent from: a reader who came to read a story keeps it.
+func TestSaveTopicsStaysOnPage(t *testing.T) {
+	for _, c := range []struct{ next, referer, want string }{
+		{"", "http://localhost:8082/article/123?x=1", "/article/123?x=1"},
+		{"", "http://localhost:8082/?category=sports", "/?category=sports"},
+		{"", "http://localhost:8082/topics", "/"},
+		{"", "http://localhost:8082/start", "/"},
+		{"", "https://example.com/article/123", "/"}, // (refused: another site's form)
+		{"", "", "/"},
+		{"/latest", "http://localhost:8082/article/123", "/latest"},
+	} {
+		w := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(w)
+		form := "cat=sports"
+		if c.next != "" {
+			form += "&next=" + c.next
+		}
+		ctx.Request = httptest.NewRequest("POST", "http://localhost:8082/topics", strings.NewReader(form))
+		ctx.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.referer != "" {
+			ctx.Request.Header.Set("Referer", c.referer)
+		}
+		(&PublicHandler{}).SaveTopics(ctx)
+		if c.referer == "https://example.com/article/123" {
+			if w.Code != 403 {
+				t.Errorf("another site's form: %d", w.Code)
+			}
+			continue
+		}
+		if got := w.Header().Get("Location"); got != c.want {
+			t.Errorf("next %q from %q: goes to %q, want %q", c.next, c.referer, got, c.want)
+		}
+	}
+}
+
+// Every page differs by the reader's cookies: no shared cache may keep it.
+// Style, scripts and photos are the same for all.
+func TestPagesArePrivate(t *testing.T) {
+	for p, shared := range map[string]bool{
+		"/": false, "/en/": false, "/article/1": false, "/api/latest-check": false, "/topics": false,
+		"/static/ds/swallow.css": true, "/en/static/en.css": true, "/img/a.jpg": true, "/sw.js": true, "/robots.txt": true,
+	} {
+		if sharedFile(p) != shared {
+			t.Errorf("%s: shared %v", p, !shared)
+		}
 	}
 }

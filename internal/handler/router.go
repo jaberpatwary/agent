@@ -284,6 +284,21 @@ func templateFuncs() template.FuncMap {
 	}
 }
 
+// sharedFile tells whether a path is the same for every reader: style,
+// scripts, photos and the files crawlers and browsers fetch by name.
+func sharedFile(p string) bool {
+	for _, pre := range []string{"/static/", "/en/static/", "/img/"} {
+		if strings.HasPrefix(p, pre) {
+			return true
+		}
+	}
+	switch p {
+	case "/sw.js", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/sitemap-news.xml", "/favicon.ico":
+		return true
+	}
+	return false
+}
+
 // NewRouter builds the full Gin engine: templates, static files, public
 // routes, and JWT-protected admin routes.
 func NewRouter(
@@ -302,6 +317,14 @@ func NewRouter(
 		c.Header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
 			c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		// A page differs by the reader's cookies (their choice of categories:
+		// topics.go), so no cache shared between readers (a CDN) may keep it,
+		// and the browser asks again each time. A handler may say otherwise
+		// (photos, the e-paper's export; no-store for a question).
+		if !sharedFile(c.Request.URL.Path) {
+			c.Header("Cache-Control", "private, no-cache")
+			c.Header("Vary", "Cookie")
 		}
 		c.Next()
 	})

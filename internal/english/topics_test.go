@@ -144,6 +144,16 @@ func TestScopeOfAChoiceMadeHere(t *testing.T) {
 			t.Errorf("front page by a service worker, Referer %q: asks %v", c.referer, got)
 		}
 	}
+	// Crawlers and link previews get the pages, never the question.
+	for _, ua := range []string{"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "facebookexternalhit/1.1", "WhatsApp/2.23.20.0", "Twitterbot/1.0"} {
+		for _, target := range []string{"/en/", "/en/?from=bn", "/en/sports"} {
+			ctx := testContext("GET", target, "")
+			ctx.Request.Header.Set("User-Agent", ua)
+			if asksFirst(ctx) || asksTopics(ctx) {
+				t.Errorf("%s by %q: asks", target, ua)
+			}
+		}
+	}
 	if got := here(testContext("GET", "/en/sports?from=bn&page=2", "")); got != "/en/sports?page=2" {
 		t.Errorf("here %q", got)
 	}

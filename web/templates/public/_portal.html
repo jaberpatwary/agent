@@ -140,7 +140,7 @@
 <div class="ds-topics-bar" role="note">
   <div class="row"><div class="column">
     <div class="ds-topics-bar-in">
-      <span>আপনার পছন্দের বিষয়: <b>{{ . }}</b> — শুধু এসব বিষয়ের খবর দেখানো হচ্ছে।</span>
+      <span>আপনার পছন্দের বিষয়: <b>{{ . }}</b> — শুধু এসব বিষয়ের খবর দেখানো হচ্ছে।{{ with $.FewStories }} এসব বিষয়ে এখন খবর কম ({{ . }}টি); আরও বিষয় বাছলে প্রথম পাতায় আরও খবর পাবেন।{{ end }}</span>
       <span class="ds-topics-bar-act">
         <a href="/topics">পছন্দ বদলান</a>
         <form method="post" action="/topics"><button type="submit" name="all" value="1">সব খবর দেখুন</button></form>

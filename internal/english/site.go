@@ -124,6 +124,11 @@ func (s *site) render(c *gin.Context, code int, name string, data map[string]any
 		data["TopicsHere"] = sc.here
 		data["TopicsCSS"] = sc.hideCSS()
 	}
+	if name == "en_topics.html" || data["AskTopics"] == true {
+		// A page that asks the reader something stays out of every cache,
+		// the service worker's too: offline it would ask in vain.
+		c.Header("Cache-Control", "no-store")
+	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(code)
 	if err := s.tpl.ExecuteTemplate(c.Writer, name, data); err != nil {

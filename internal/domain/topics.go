@@ -56,6 +56,34 @@ func Entering(r *http.Request) bool {
 	return err != nil || u.Host != r.Host
 }
 
+// botMarks are what search engines' crawlers and link previews (Facebook,
+// WhatsApp, Slack, …) put in their User-Agent; "+http" is the address of
+// a crawler's own page ("compatible; Googlebot/2.1; +http://…"), which no
+// browser sends. (Not "bot" alone: a CUBOT phone's browser says "CUBOT".)
+var botMarks = []string{
+	"+http", "bot/", "crawler", "spider", "slurp",
+	"googlebot", "adsbot-google", "mediapartners-google", "google-inspectiontool", "googleother",
+	"bingbot", "bingpreview", "duckduckbot", "yandex", "applebot", "petalbot",
+	"facebookexternalhit", "facebookcatalog", "meta-externalagent", "twitterbot", "linkedinbot",
+	"slackbot", "telegrambot", "discordbot", "whatsapp", "skypeuripreview", "pinterest",
+	"redditbot", "embedly", "iframely", "vkshare", "quora link preview", "outbrain",
+	"gptbot", "chatgpt-user", "claudebot", "perplexitybot", "ccbot", "amazonbot",
+}
+
+// IsBot tells whether a request comes from a search engine's crawler or a
+// link preview. They get the pages themselves, never the question which
+// categories to show: they keep no cookies and have no reader to answer,
+// so the portal's address would be indexed and shared as the question.
+func IsBot(r *http.Request) bool {
+	ua := strings.ToLower(r.UserAgent())
+	for _, m := range botMarks {
+		if strings.Contains(ua, m) {
+			return true
+		}
+	}
+	return false
+}
+
 // ParseTopics reads a choice: known categories only, each once, in
 // TopicOrder.
 func ParseTopics(raw string) []string {

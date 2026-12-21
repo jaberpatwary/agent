@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -150,13 +151,42 @@ func (h *PublicHandler) storyCounts() map[string]int64 {
 // want (not when they went on without choosing: ?skip=1).
 func (h *PublicHandler) withTopics(c *gin.Context, t Topics, data gin.H) gin.H {
 	data["Topics"] = t
-	if !t.Any() && c.Query("skip") == "" {
+	if !t.Any() && c.Query("skip") == "" && !domain.IsBot(c.Request) {
 		if _, err := c.Cookie(topicsAskedCookie); err != nil {
 			data["AskTopics"] = true
 			data["TopicOptions"] = h.topicOptions(Topics{})
+			noStore(c)
 		}
 	}
 	return data
+}
+
+// noStore keeps a page that asks the reader something out of every cache,
+// the service worker's too (web/static/sw.js): offline it would show a
+// question that cannot be answered.
+func noStore(c *gin.Context) { c.Header("Cache-Control", "no-store") }
+
+// fewStoriesUnder: a choice whose categories hold fewer published stories
+// than this between them gives a short front page.
+const fewStoriesUnder = 20
+
+// fewStories is, for a choice whose categories hold few stories between
+// them, how many (in Bangla digits): the line under the menu says so, and
+// that choosing more fills the front page. "" otherwise, and for none: the
+// page says there are none.
+func (h *PublicHandler) fewStories(t Topics) string {
+	if !t.Any() {
+		return ""
+	}
+	counts := h.storyCounts()
+	var n int64
+	for _, k := range t.Keys {
+		n += counts[k]
+	}
+	if n == 0 || n >= fewStoriesUnder {
+		return ""
+	}
+	return toBanglaDigits(strconv.FormatInt(n, 10))
 }
 
 // TopicsPage is where a reader changes their categories (GET /topics: the
@@ -169,6 +199,7 @@ func (h *PublicHandler) TopicsPage(c *gin.Context) {
 	if n := c.Query("next"); n != "" {
 		next = localPath(n)
 	}
+	noStore(c)
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
 		"TopicOptions": h.topicOptions(t),
@@ -195,7 +226,7 @@ func (h *PublicHandler) StartPage(c *gin.Context) {
 // just saved). ?skip=1 shows the front page whatever: a browser that keeps
 // no cookies is not stuck.
 func asksFirst(c *gin.Context, t Topics) bool {
-	if c.Query("skip") != "" {
+	if c.Query("skip") != "" || domain.IsBot(c.Request) { // crawlers and link previews: the front page
 		return false
 	}
 	if domain.Entering(c.Request) {
@@ -223,6 +254,7 @@ func putAside(c *gin.Context) {
 // startPage asks for the categories, none checked (a way on keeps the
 // choice t); saving shows the front page of those.
 func (h *PublicHandler) startPage(c *gin.Context, t Topics) {
+	noStore(c)
 	c.HTML(http.StatusOK, "topics.html", gin.H{
 		"Topics":       t,
 		"TopicOptions": h.topicOptions(Topics{}),
@@ -262,7 +294,23 @@ func (h *PublicHandler) SaveTopics(c *gin.Context) {
 		c.SetCookie(topicsCookie, t.Filter(), topicsMaxAge, "/", "", secure, true)
 	}
 	c.SetCookie(topicsAskedCookie, "1", topicsMaxAge, "/", "", secure, false)
-	c.Redirect(http.StatusSeeOther, localPath(c.PostForm("next")))
+	next := c.PostForm("next")
+	if next == "" {
+		next = formPage(c)
+	}
+	c.Redirect(http.StatusSeeOther, localPath(next))
+}
+
+// formPage is the page of this site's own a form without "next" was sent
+// from (its Referer): the first visit's box and the line's "সব খবর দেখুন"
+// are on every page, and the reader stays where they were (a story they
+// came to read). Not /topics or /start themselves: the front page then.
+func formPage(c *gin.Context) string {
+	u, err := url.Parse(c.GetHeader("Referer"))
+	if err != nil || u.Host != c.Request.Host || u.Path == "/topics" || u.Path == "/start" {
+		return "/"
+	}
+	return u.RequestURI()
 }
 
 // localPath is p when it is a path of this site's own, else the front page.

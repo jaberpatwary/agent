@@ -26,6 +26,9 @@
         <div class="section-title-wrapper"><h2 class="section-title">{{ if .Query }}“{{ .Query }}”{{ else if .Category }}{{ categoryLabel .Category }}{{ else }}সর্বশেষ{{ end }}</h2></div>
         {{ if .NotChosen }}
         <p class="ds-empty">এই বিষয়টি আপনার পছন্দের বিষয়ের মধ্যে নেই, তাই এর খবর দেখানো হচ্ছে না। <a href="/topics?next={{ printf "/?category=%s" .Category }}">পছন্দ বদলান</a> অথবা <a href="/">প্রথম পাতায় ফিরে যান</a></p>
+        {{ else if and (not .Query) (not .Category) (topicNames .Topics) }}
+        {{/* A choice whose categories have no stories now (one no longer offered): the way out is to change it, not this same page again. */}}
+        <p class="ds-empty">আপনার পছন্দের বিষয়ে ({{ topicNames .Topics }}) এখনো কোনো খবর নেই। <a href="/topics?next=/">পছন্দ বদলান</a></p>
         {{ else }}
         <p class="ds-empty">{{ if .Query }}এই শব্দে কোনো খবর পাওয়া যায়নি। অন্য শব্দে খুঁজে দেখুন।{{ else }}এই বিভাগে এখনো কোনো খবর নেই।{{ end }} <a href="/">প্রথম পাতায় ফিরে যান</a></p>
         {{ end }}

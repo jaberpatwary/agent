@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>পছন্দের বিষয় | দ্য ডেইলি স্টার বাংলা</title>
+  <title>{{ if .Start }}কোন বিষয়ের খবর দেখতে চান?{{ else }}পছন্দের বিষয়{{ end }} | দ্য ডেইলি স্টার বাংলা</title>
   {{ if not .Start }}<meta name="robots" content="noindex">{{ end }}{{/* (the start page is the front page's own address) */}}
   {{ template "portal_assets" . }}
 </head>
