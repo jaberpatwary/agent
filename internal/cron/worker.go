@@ -585,7 +585,7 @@ var (
 		"ব্যবসা", "বাণিজ্য", "অর্থনীতি", "ব্যাংক", "টাকা", "ডলার", "শেয়ারবাজার", "ডিএসই",
 		"মুদ্রাস্ফীতি", "মূল্যস্ফীতি", "রাজস্ব", "বাজেট", "রপ্তানি", "আমদানি", "ঋণ", "সুদ",
 		"জিডিপি", "পুঁজিবাজার", "বিনিয়োগ", "আইএমএফ", "বাণিজ্য ঘাটতি", "রেমিট্যান্স", "কাস্টমস",
-		"ভ্যাট", "স্বর্ণের দাম", "তেলের দাম", "পে স্কেল", "গ্রেডের ক্রম", "বাড়ি ভাড়া", "শিল্প কারখানা",
+		"ভ্যাট", "স্বর্ণের দাম", "স্বর্ণের বাজার", "সোনার দাম", "দরপতন", "তেলের দাম", "পে স্কেল", "গ্রেডের ক্রম", "বাড়ি ভাড়া", "শিল্প কারখানা",
 	}
 
 	techKeywords = []string{
@@ -738,7 +738,8 @@ func classifyItemCategory(title string, feedCategories []string, defaultCategory
 		switch {
 		case strings.Contains(label, "sport"), strings.Contains(label, "খেলা"), strings.Contains(label, "ক্রিকেট"), strings.Contains(label, "ফুটবল"):
 			return "sports"
-		case strings.Contains(label, "business"), strings.Contains(label, "economy"), strings.Contains(label, "ব্যবসা"), strings.Contains(label, "বাণিজ্য"), strings.Contains(label, "অর্থনীতি"):
+		// (econom: Jugantor's and Risingbd's /economics/, others' /economy/)
+		case strings.Contains(label, "business"), strings.Contains(label, "econom"), strings.Contains(label, "ব্যবসা"), strings.Contains(label, "বাণিজ্য"), strings.Contains(label, "অর্থনীতি"):
 			return "business"
 		case strings.Contains(label, "technology"), strings.Contains(label, "tech"), strings.Contains(label, "প্রযুক্তি"), strings.Contains(label, "বিজ্ঞান"):
 			return "technology"

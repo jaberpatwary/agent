@@ -15,6 +15,11 @@ func TestStoriesGoToTheDailyStarSections(t *testing.T) {
 		{"https://samakal.com/whole-country/article/2/y", "সড়কে প্রাণ গেল দুজনের", nil, "bangladesh"},
 		{"https://www.ittefaq.com.bd/820846/x", "এইচএসসির ফল", []string{"শিক্ষা"}, "education"},
 		{"https://www.jugantor.com/sports/1", "সাকিবের সেঞ্চুরি", nil, "sports"},
+		// /economics/ (Jugantor, Risingbd, Samakal) is business, as /economy/ is
+		{"https://www.risingbd.com/economics/news/668519", "মিরসরাইয়ে বৈদ্যুতিক গাড়ির উৎপাদন যাত্রা শুরু", nil, "business"},
+		{"https://samakal.com/economics/article/388003/x", "নগদের সঙ্গে সম্পর্ক ছিন্ন করার পথে ডাক বিভাগ", nil, "business"},
+		{"https://www.jagonews24.com/economy/news/1", "রিজার্ভ বাড়ল", nil, "business"},
+		{"https://www.ittefaq.com.bd/827492/x", "স্বর্ণের বাজারে বড় দরপতন, আরও কমার আশঙ্কা", nil, "business"},
 	}
 	for _, c := range cases {
 		labels := append(append([]string(nil), c.labels...), sectionHints(c.link)...)
