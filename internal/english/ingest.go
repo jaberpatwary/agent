@@ -392,11 +392,12 @@ func (w *worker) rewrite(ctx context.Context, title, text string) (head, intro, 
 	}
 	var b strings.Builder
 	for _, p := range out.Paragraphs {
-		if p = strings.TrimSpace(p); p != "" {
+		// (A model that escapes its quotes twice leaves \" in the text.)
+		if p = strings.TrimSpace(unslash(p)); p != "" {
 			b.WriteString("<p>" + html.EscapeString(p) + "</p>\n")
 		}
 	}
-	return strings.TrimSpace(out.Headline), strings.TrimSpace(out.Intro), b.String(), nil
+	return strings.TrimSpace(unslash(out.Headline)), strings.TrimSpace(unslash(out.Intro)), b.String(), nil
 }
 
 // --- schedule -----------------------------------------------------------------
@@ -432,6 +433,8 @@ func (w *worker) loop(ctx context.Context) {
 			fillCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 			w.fillEdition(fillCtx, time.Now().In(dhaka))
 			cancel()
+			// The past week's editions, when made by older rules.
+			relayRecent(w.db, time.Now().In(dhaka))
 		}
 		runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 		w.run(runCtx)

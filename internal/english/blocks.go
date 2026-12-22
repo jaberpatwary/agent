@@ -181,12 +181,37 @@ func funcs() template.FuncMap {
 		"jumpHead":     jumpHead,
 		"folioName":    folioName,
 		"caption":      caption,
+		"bylineOf":     bylineOf,
+		"photoCredit":  photoCredit,
+		"photoCaption": photoCaption,
 		"deckOf":       deckOf,
 		"pagesLine":    pagesLine,
 		"lower":        strings.ToLower,
 		"teasers":      frontTeasers,
 		"bizTeaser":    bizTeaser,
+
+		"storiesAndFillers": storiesAndFillers,
+		"epImg":             epImg,
+		"textOnly":          textOnly,
+		"smallPhotos":       smallPhotos,
+		"initial":           initial,
 	}
+}
+
+// initial is the first letter of a name, as the reader's round picture
+// shows it ("J" for jaber).
+func initial(name string) string {
+	for _, r := range name {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return strings.ToUpper(string(r))
+		}
+	}
+	return "?"
+}
+
+// storiesAndFillers are a page's stories and the older ones it may print.
+func storiesAndFillers(p drawnPage) []Article {
+	return append(append([]Article(nil), p.Stories...), p.Fillers...)
 }
 
 var (

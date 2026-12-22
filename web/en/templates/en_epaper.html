@@ -6,12 +6,12 @@
   <link rel="icon" href="/en/static/favicon.ico">
   <title>Daily Star ePaper, English News Paper, Today Newspaper, Online News Epaper</title>
   <meta name="description" content="Daily Star ePaper: English Newspaper provide all latest news from Bangladesh. Current headlines, breaking news on business, sports, world and entertainment with exclusive Opinions and Editorials.">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap">
-  <link rel="stylesheet" href="/en/static/epaper.css?v=21">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Tinos:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Roboto+Serif:opsz,wdth,wght@8..144,75..100,400..700&display=swap">
+  <link rel="stylesheet" href="/en/static/epaper.css?v=54">
 </head>
 <body class="ep{{ if eq .View 2 }} ep-clipview{{ end }}">
 
-  {{ template "ep_sidenav" }}
+  {{ template "ep_sidenav" . }}
 
   {{/* Masthead */}}
   <header class="ep-mast">
@@ -89,6 +89,15 @@
       <button type="button" class="ep-ico ep-view{{ if eq .View 1 }} on{{ end }}" data-view="1" title="Page View" aria-label="Page View">
         <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12"/></svg>
       </button>
+      {{/* The reader signed in: their name, and their panel from the right. */}}
+      {{ with .Reader }}
+      <button type="button" class="ep-user" data-user aria-haspopup="dialog" aria-expanded="false" title="{{ .Email }}">
+        <span class="ep-user-name">{{ if .Name }}{{ .Name }}{{ else }}{{ .Email }}{{ end }}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ep-fill" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3.4a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zm0 14.2a7.6 7.6 0 0 1-6-3c.9-1.9 3.6-3 6-3s5.1 1.1 6 3a7.6 7.6 0 0 1-6 3z"/></svg>
+      </button>
+      {{ else }}
+      <a class="ep-user" href="/epaper/login"><span class="ep-user-name">Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ep-fill" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3.4a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zm0 14.2a7.6 7.6 0 0 1-6-3c.9-1.9 3.6-3 6-3s5.1 1.1 6 3a7.6 7.6 0 0 1-6 3z"/></svg></a>
+      {{ end }}
     </div>
   </nav>
 
@@ -130,6 +139,7 @@
         <button type="button" data-download title="Dload Image"><svg viewBox="0 0 24 24"><path d="M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 .5 9M12 11v8M9 16l3 3 3-3"/></svg><span>Dload Image</span></button>
         <button type="button" data-fontinc title="font-inc"><svg viewBox="0 0 24 24"><path d="M4 19l5-14 5 14M6 14h6M17 7v6M14 10h6"/></svg><span>font-inc</span></button>
         <button type="button" data-listen title="Listen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="ep-fill"/><path d="M9.5 9.5v5h1.8l2.7 2.2V7.3l-2.7 2.2z" fill="#fff" stroke="none"/></svg><span data-listen-label>Listen</span></button>
+        {{ if .Reader }}<button type="button" data-fav title="Save as favourite" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.3s-7.6-4.6-8.8-9.6C2.4 7.4 4.6 4.6 7.6 4.6c1.9 0 3.4 1 4.4 2.6 1-1.6 2.5-2.6 4.4-2.6 3 0 5.2 2.8 4.4 6.1-1.2 5-8.8 9.6-8.8 9.6z"/></svg><span data-fav-label>Save as favourite</span></button>{{ end }}
       </div>
       <div class="ep-clip-body" data-clip-body></div>
       <button type="button" class="ep-arrow ep-arrow-left ep-clip-prev" data-clip-prev aria-label="Previous story"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -142,14 +152,16 @@
   <button type="button" class="ep-totop" data-totop title="Click to return on the top page " aria-label="Back to top" hidden><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
 
   {{/* The stories in full, for the story beside the page and the full view. */}}
-  {{ range .Pages }}{{ $pg := . }}{{ range .Stories }}
+  {{ range .Pages }}{{ $pg := . }}{{ range (storiesAndFillers .) }}
   <template id="st-{{ .ID }}" data-page="{{ $pg.No }}" data-img="{{ .ImageURL }}" data-title="{{ .Title }}">
-    <h2>{{ .Title }}</h2>
-    {{ if .Rewritten }}{{ if .Summary }}<p class="ep-intro">{{ .Summary }}</p>{{ end }}{{ end }}
-    {{ if .ImageURL }}<figure><img src="{{ .ImageURL }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>Photo: Collected</figcaption></figure>{{ end }}
-    <p class="ep-byline">Online Desk</p>
-    <div class="ep-text">{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML .Content }}{{ end }}</div>
-    <p class="ep-source">Source: <a href="{{ .SourceURL }}" target="_blank" rel="noopener nofollow">{{ .SourceName }}</a> · <a href="/en/article/{{ .ID }}">Read on thedailystar.net</a></p>
+    {{ if .Kicker }}<p class="ep-kicker">{{ .Kicker }}</p>{{ end }}
+    <h2{{ if gt (len .Title) 70 }} class="ep-head-s"{{ else if gt (len .Title) 45 }} class="ep-head-m"{{ end }}>{{ .Title }}</h2>
+    {{ if .Rewritten }}{{ if .Summary }}<p class="ep-intro{{ if gt (len .Summary) 70 }} ep-intro-long{{ end }}">{{ .Summary }}</p>{{ end }}{{ end }}
+    {{ if .ImageURL }}<figure><img src="{{ epImg .ImageURL 1000 }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>{{ if .FromDS }}{{ .PhotoCaption }}{{ else }}Photo: Collected{{ end }}</figcaption></figure>{{ end }}
+    <div class="ep-cols">{{ if .FromDS }}{{ if .Byline }}<p class="ep-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ else }}<p class="ep-byline">Online Desk</p>{{ end }}
+    {{ if .Dated }}<p class="ep-dated">{{ .Dated }}</p>{{ end }}
+    <div class="ep-text">{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML (smallPhotos .Content) }}{{ end }}</div></div>
+    {{ if .FromDS }}<p class="ep-source">Source: <a href="{{ .SourceURL }}" target="_blank" rel="noopener">The Daily Star</a></p>{{ else }}<p class="ep-source">Source: <a href="{{ .SourceURL }}" target="_blank" rel="noopener nofollow">{{ .SourceName }}</a> · <a href="/en/article/{{ .ID }}">Read on thedailystar.net</a></p>{{ end }}
   </template>
   {{ end }}{{ end }}
 
@@ -166,8 +178,11 @@
     <button type="button" data-copy title="Copy link"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>Copy link</button>
   </div>
   <div class="ep-toast" data-toast></div>
-  <script>window.EP = { page: {{ .Page }}, view: {{ .View }}, pages: {{ len .Pages }}, aid: {{ .AID }}, date: {{ .Date }} };</script>
-  <script src="/en/static/epaper.js?v=21"></script>
+  {{ template "ep_account" . }}
+  <script>window.EP = { page: {{ .Page }}, view: {{ .View }}, pages: {{ len .Pages }}, aid: {{ .AID }}, date: {{ .Date }}, ds: {{ if .DS }}true{{ else }}false{{ end }}{{ if .Reader }}, token: {{ .Token }}, favs: {{ .Favs }}{{ end }} };</script>
+  {{/* data-layout names the setting of the pages the browser keeps (epaper.js,
+       laidKey): raised only when the way the pages are set changes. */}}
+  <script src="/en/static/epaper.js?v=50" data-layout="49"></script>
   {{ end }}
   {{ template "ep_cookies" }}
 </body>
@@ -187,9 +202,41 @@
     <li><a href="#" data-popular>MOST POPULAR ARTICLE</a></li>
     <li><a href="https://www.thedailystar.net/contact-us/" target="_blank" rel="noopener">CONTACT US</a></li>
     <li><a href="/epaper/faq">FAQs</a></li>
+    {{ if .Reader }}<li><a href="/epaper/profile">MY ACCOUNT</a></li>{{ else }}<li><a href="/epaper/login">SIGN IN</a></li>{{ end }}
+    {{ if and .DS .InDesign }}<li><a href="/epaper/editor">AI EDITOR'S NOTES</a></li>{{ end }}
   </ul>
+  {{ with .Reader }}
+  <div class="ep-nav-acc">
+    <p class="ep-nav-who" title="{{ .Email }}">{{ if .Name }}{{ .Name }}{{ else }}{{ .Email }}{{ end }}</p>
+    {{ with $.Until }}<p class="ep-nav-sub">Subscribed until {{ .Format "2 January 2006" }}</p>{{ end }}
+    <form method="post" action="/epaper/logout"><input type="hidden" name="_token" value="{{ $.Token }}"><button type="submit">LOGOUT</button></form>
+  </div>
+  {{ end }}
 </nav>
 {{ end }}
+
+{{/* The reader's panel, from the right over the page, as The Daily Star's
+     e-paper opens it from the name in the tool bar: the round picture with
+     the initial, the name, the email, Change Password; My Profile, My
+     Favourite Articles, Logout. */}}
+{{ define "ep_account" }}{{ with .Reader }}
+<div class="ep-acc-shade" data-acc-shade hidden></div>
+<aside class="ep-acc" data-acc role="dialog" aria-modal="true" aria-labelledby="ep-acc-name" hidden>
+  <div class="ep-acc-head">
+    <button type="button" class="ep-acc-close" data-acc-close aria-label="Close">×</button>
+    <span class="ep-acc-avatar" aria-hidden="true">{{ initial (or .Name .Email) }}</span>
+    <p class="ep-acc-name" id="ep-acc-name">{{ or .Name .Email }}</p>
+    <p class="ep-acc-mail">{{ .Email }}</p>
+    <a class="ep-acc-pw" href="/epaper/password">Change Password</a>
+  </div>
+  <ul class="ep-acc-list">
+    <li><a href="/epaper/profile">MY PROFILE<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></li>
+    <li><a href="/epaper/favourites">MY FAVOURITE ARTICLES<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></li>
+    <li><form method="post" action="/epaper/logout"><input type="hidden" name="_token" value="{{ $.Token }}"><button type="submit">LOGOUT<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></form></li>
+  </ul>
+  {{ with $.Until }}<p class="ep-acc-sub">Your subscription runs until <b>{{ .Format "2 January 2006" }}</b>.</p>{{ end }}
+</aside>
+{{ end }}{{ end }}
 
 {{ define "ep_footer" }}
 <footer class="ep-foot">© {{ year }} All Rights Reserved.</footer>
@@ -226,7 +273,7 @@
      P = the page, Day = the date, All = every page, BD = the Bangla date. */}}
 {{ define "ep_page" }}
 {{ $p := .P }}{{ $name := upper $p.Name }}{{ $t := $p.Title }}
-<section class="np-page np-t-{{ lower $t }}{{ if eq $p.No 1 }} np-front{{ end }}{{ if $p.Group }} np-supp{{ end }}{{ if lt $p.W 900 }} np-tabloid{{ end }}" data-page="{{ $p.No }}" data-gno="{{ $p.GNo }}" data-group="{{ $p.Group }}" data-name="{{ $name }}" data-w="{{ $p.W }}" data-h="{{ $p.H }}" style="width:{{ $p.W }}px;height:{{ $p.H }}px">
+<section class="np-page np-t-{{ lower $t }}{{ if eq $p.No 1 }} np-front{{ end }}{{ if $p.Group }} np-supp{{ end }}{{ if lt $p.W 900 }} np-tabloid{{ end }}" data-page="{{ $p.No }}" data-gno="{{ $p.GNo }}" data-group="{{ $p.Group }}"{{ if $p.Desk }} data-desk="{{ $p.Desk }}"{{ end }} data-name="{{ $name }}" data-w="{{ $p.W }}" data-h="{{ $p.H }}" style="width:{{ $p.W }}px;height:{{ $p.H }}px">
   {{ if and (eq $p.No 1) (not $p.Group) }}
   <header class="np-mast">
     <p class="np-topline">DHAKA {{ paperDate .Day }}</p>
@@ -272,7 +319,9 @@
   </header>
   {{ end }}
   {{ range $p.Boxes }}{{ if .Has }}{{ template "ep_box" . }}{{ end }}{{ end }}
-  {{ range $p.Spares }}<template class="np-spare" data-story="{{ .ID }}"{{ if .ImageURL }} data-img="{{ .ImageURL }}"{{ end }}><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4></div><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML .Content }}{{ end }}</div></template>{{ end }}
+  {{ range $p.Spares }}<template class="np-spare" data-story="{{ .ID }}"{{ if .FromDS }} data-desk="{{ .Section }}"{{ end }}{{ if .ImageURL }} data-img="{{ epImg .ImageURL 1000 }}" data-full="{{ .ImageURL }}"{{ end }}><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4>{{ if .Byline }}<p class="np-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ if .Dated }}<p class="np-dated">{{ .Dated }}</p>{{ end }}</div><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML (textOnly .Content) }}{{ end }}</div></template>{{ end }}
+  {{ range $p.Fillers }}<template class="np-spare" data-filler="1" data-story="{{ .ID }}" data-desk="{{ .Section }}"><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4>{{ if .Byline }}<p class="np-byline">{{ bylineOf .Byline }}</p>{{ end }}{{ if .Dated }}<p class="np-dated">{{ .Dated }}</p>{{ end }}</div><div class="np-src" hidden>{{ safeHTML (textOnly .Content) }}</div></template>{{ end }}
+  {{ if and $p.Desk (not $p.Cont) (not $p.Stories) }}<p class="np-nonews">No stories from this desk yet.</p>{{ end }}
   {{ if eq $t "EDITORIAL" }}
   <footer class="np-imprint">
     <span><b>The Daily Star</b><br>Reg. No. DA 781</span>
@@ -292,29 +341,33 @@
      columns, "SEE PAGE 2 COL 4" when it goes on), a news photo with its
      caption, the IN BRIEF column, a quote, or a story's rest ("FROM PAGE 1"). */}}
 {{ define "ep_box" }}
-<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}" data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}" data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL }} data-img="{{ .Story.ImageURL }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
+<article class="np-story np-box np-k-{{ .Kind }}{{ if .Lead }} np-lead{{ end }}{{ if .Light }} np-light{{ end }}"{{ if eq .Kind "flow" }} data-flow-group="{{ .FlowGroup }}"{{ else }} data-story="{{ if eq .Kind "brief" }}{{ (index .Briefs 0).ID }}{{ else }}{{ .Story.ID }}{{ end }}"{{ end }} data-cols="{{ .Cols }}"{{ if .JumpKey }} data-jump="{{ .JumpKey }}"{{ end }}{{ if and (eq .Kind "story") .Story.ImageURL (not .PhotoElsewhere) }} data-img="{{ epImg .Story.ImageURL 1000 }}" data-full="{{ .Story.ImageURL }}" data-credit="{{ photoCredit .Story }}"{{ end }} style="left:{{ .X }}px;top:{{ .Y }}px;width:{{ .W }}px;height:{{ .H }}px" tabindex="0">
   {{ if eq .Kind "story" }}
-  {{ $a := .Story }}{{ if $a.ImageURL }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ $a.ImageURL }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>PHOTO: COLLECTED</figcaption></figure>{{ end }}{{ end }}
+  {{ $a := .Story }}{{ if $a.ImageURL }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ epImg $a.ImageURL 1000 }}" data-full="{{ $a.ImageURL }}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>{{ photoCredit $a }}</figcaption></figure>{{ end }}{{ end }}
   <header class="np-head">
-    {{ if .Kicker }}<p class="np-kicker">{{ upper (subLabel $a.Section $a.Sub) }}</p>{{ end }}
+    {{ if $a.Kicker }}<p class="np-kicker">{{ upper $a.Kicker }}</p>{{ else if and .Kicker (not $a.FromDS) }}<p class="np-kicker">{{ upper (subLabel $a.Section $a.Sub) }}</p>{{ end }}
     <h3>{{ $a.Title }}</h3>
     {{ if and (ge .Heads 2) $a.Rewritten $a.Summary }}<p class="np-deck">{{ deckOf $a.Summary }}</p>{{ end }}
-    {{ if or .Byline .Lead }}<p class="np-byline">ONLINE DESK</p>{{ end }}
+    {{ if $a.Byline }}<p class="np-byline">{{ bylineOf $a.Byline }}</p>{{ else if and (or .Byline .Lead) (not $a.FromDS) }}<p class="np-byline">ONLINE DESK</p>{{ end }}
+    {{ if $a.Dated }}<p class="np-dated">{{ $a.Dated }}</p>{{ end }}
   </header>
-  <div class="np-src" hidden>{{ if $a.Brief }}<p>{{ $a.Summary }}</p>{{ else }}{{ safeHTML $a.Content }}{{ end }}</div>
+  <div class="np-src" hidden>{{ if $a.Brief }}<p>{{ $a.Summary }}</p>{{ else }}{{ safeHTML (textOnly $a.Content) }}{{ end }}</div>
   {{ if .JumpPage }}<p class="np-see">SEE PAGE {{ .JumpPage }} COL {{ .JumpCol }}</p>{{ end }}
   {{ else if eq .Kind "photo" }}
-  {{ $a := .Story }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ $a.ImageURL }}" alt="" loading="lazy"></figure>{{ end }}
-  <p class="np-caption">{{ caption $a }}</p>
-  <p class="np-credit">PHOTO: COLLECTED</p>
+  {{ $a := .Story }}{{ range .Pics }}<figure class="np-pic" style="left:{{ index . 0 }}px;top:{{ index . 1 }}px;width:{{ index . 2 }}px;height:{{ index . 3 }}px"><img src="{{ epImg $a.ImageURL 1000 }}" data-full="{{ $a.ImageURL }}" alt="" loading="lazy"></figure>{{ end }}
+  <p class="np-caption">{{ photoCaption $a }}</p>
+  <p class="np-credit">{{ photoCredit $a }}</p>
+  {{ else if eq .Kind "flow" }}
+  <div class="np-flowsrc" hidden>{{ range .Flow }}<template class="np-flowitem" data-key="{{ .Key }}" data-from="{{ .FromPage }}" data-title="{{ .Title }}"></template>{{ end }}</div>
   {{ else if eq .Kind "brief" }}
   <header class="np-brief-head"><span>IN BRIEF</span></header>
-  <div class="np-src" hidden>{{ range .Briefs }}<div class="np-bitem" data-story="{{ .ID }}"><h4>{{ .Title }}</h4><p>{{ if .Summary }}{{ .Summary }}{{ else }}{{ caption . }}{{ end }}</p></div>{{ end }}</div>
+  <div class="np-src" hidden>{{ range .Briefs }}{{ if .FromDS }}<h4 data-story="{{ .ID }}">{{ .Title }}</h4>{{ safeHTML (textOnly .Content) }}{{ else }}<div class="np-bitem" data-story="{{ .ID }}"><h4>{{ .Title }}</h4><p>{{ if .Summary }}{{ .Summary }}{{ else }}{{ caption . }}{{ end }}</p></div>{{ end }}{{ end }}</div>
+  {{ if .JumpPage }}<p class="np-see">SEE PAGE {{ .JumpPage }} COL {{ .JumpCol }}</p>{{ end }}
   {{ else if eq .Kind "quote" }}
   <blockquote class="np-quote">{{ .Quote }}</blockquote>
   {{ else if eq .Kind "jump" }}
   <header class="np-head"><h3>{{ jumpHead .Story.Title }}</h3><p class="np-from">FROM PAGE {{ .FromPage }}</p></header>
-  {{ with .Alt }}<template class="np-alt" data-story="{{ .ID }}"{{ if .ImageURL }} data-img="{{ .ImageURL }}"{{ end }}><header class="np-head"><h3>{{ .Title }}</h3><p class="np-byline">ONLINE DESK</p></header><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML .Content }}{{ end }}</div><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4></div></template>{{ end }}
+  {{ with .Alt }}<template class="np-alt" data-story="{{ .ID }}"{{ if .ImageURL }} data-img="{{ epImg .ImageURL 1000 }}"{{ end }}><header class="np-head"><h3>{{ .Title }}</h3><p class="np-byline">ONLINE DESK</p></header><div class="np-src" hidden>{{ if .Brief }}<p>{{ .Summary }}</p>{{ else }}{{ safeHTML (textOnly .Content) }}{{ end }}</div><div class="np-stackhead" data-story="{{ .ID }}"><h4>{{ .Title }}</h4></div></template>{{ end }}
   {{ end }}
 </article>
 {{ end }}

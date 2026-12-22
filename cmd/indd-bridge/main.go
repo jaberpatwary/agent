@@ -38,7 +38,7 @@ var pageJSX string
 
 // The e-paper sites allowed to use the bridge: the copy run on this computer
 // only (the hosted portal has no Id button); -origins adds more.
-var defaultOrigins = "http://localhost:8081,http://127.0.0.1:8081"
+var defaultOrigins = "http://localhost:8082,http://127.0.0.1:8082"
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8095", "where to listen (keep it on 127.0.0.1)")
@@ -249,9 +249,11 @@ type para struct {
 	Before float64  `json:"before,omitempty"`
 	After  float64  `json:"after,omitempty"`
 	Rules  bool     `json:"rules,omitempty"`
+	Fixed  bool     `json:"fixed,omitempty"`  // its lines are the e-paper's, ended by forced line breaks
 	Fonts  []string `json:"fonts,omitempty"`  // set by the bridge: fonts to try, in order
 	Cond   int      `json:"cond,omitempty"`   // set by the bridge: from this one on, a stand-in for a narrower face …
 	Narrow float64  `json:"narrow,omitempty"` // … set this much narrower
+	Alt    []string `json:"alt,omitempty"`    // set by the bridge: fonts for the characters the face lacks
 }
 
 var (
@@ -315,7 +317,7 @@ func (l *layout) check() error {
 					return fmt.Errorf("frame %d: bad colour", i)
 				}
 				switch p.Align {
-				case "left", "right", "center", "justify":
+				case "left", "right", "center", "justify", "justifyall":
 				default:
 					p.Align = "left"
 				}
@@ -323,6 +325,7 @@ func (l *layout) check() error {
 				// ("\n" in InDesign); "\r" would start a new paragraph.
 				p.T = strings.NewReplacer("\r\n", "\n", "\r", "\n", " ", "\n").Replace(p.T)
 				p.Fonts, p.Cond, p.Narrow = fontsFor(p.Font, p.Weight, p.Italic)
+				p.Alt = altFor(p.Font, p.Weight, p.Italic)
 			}
 		default:
 			return fmt.Errorf("frame %d: unknown kind %q", i, it.K)
@@ -365,14 +368,17 @@ func fontsFor(family string, weight int, italic bool) ([]string, int, float64) {
 		case weight >= 500:
 			st = "Medium"
 		}
+		fonts := []string{"Denton Condensed\t" + st, "Denton Condensed Test\t" + st}
 		if italic {
 			if st == "Regular" {
-				st = "Italic"
+				// The faces name it "Italic" or "Regular Italic".
+				fonts = []string{"Denton Condensed\tItalic", "Denton Condensed\tRegular Italic", "Denton Condensed Test\tRegular Italic", "Denton Condensed Test\tItalic"}
 			} else {
-				st += " Italic"
+				fonts = []string{"Denton Condensed\t" + st + " Italic", "Denton Condensed Test\t" + st + " Italic"}
 			}
 		}
-		return []string{"Denton Condensed\t" + st, "Denton Condensed Test\t" + st, plain("Times New Roman")}, 2, 0.86
+		cond := len(fonts)
+		return append(fonts, plain("Times New Roman")), cond, 0.86
 	case strings.Contains(f, "extra condensed"):
 		st := "Regular"
 		switch {
@@ -388,6 +394,27 @@ func fontsFor(family string, weight int, italic bool) ([]string, int, float64) {
 		return []string{plain("Tinos"), plain("Times New Roman")}, 0, 1
 	}
 	return []string{plain("Times New Roman")}, 0, 1
+}
+
+// altFor lists the fonts for the characters a face lacks, as the browser
+// takes them from the next face it is given: the Denton faces the e-paper
+// uses hold letters, figures and little punctuation, and its headlines take
+// their quotes, brackets, colons and dashes from Georgia (page.jsx knows
+// which characters).
+func altFor(family string, weight int, italic bool) []string {
+	if !strings.Contains(strings.ToLower(family), "denton") {
+		return nil
+	}
+	st := "Regular"
+	switch {
+	case weight >= 600 && italic:
+		st = "Bold Italic"
+	case weight >= 600:
+		st = "Bold"
+	case italic:
+		st = "Italic"
+	}
+	return []string{"Georgia\t" + st, "Times New Roman\t" + st}
 }
 
 // --- photos -------------------------------------------------------------------

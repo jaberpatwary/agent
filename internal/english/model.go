@@ -30,6 +30,15 @@ type Article struct {
 	RewrittenAt *time.Time // when the AI wrote it, for the day's cap
 	PublishedAt time.Time  `gorm:"index"`
 	CreatedAt   time.Time
+
+	// A Daily Star story's own credits, as its site has them (DSStory.article;
+	// never stored here): the byline, the kicker, the photo's caption, and the
+	// date of a story older than the edition's day.
+	Byline       string `gorm:"-" json:"-"`
+	Kicker       string `gorm:"-" json:"-"`
+	PhotoCaption string `gorm:"-" json:"-"`
+	Dated        string `gorm:"-" json:"-"`
+	FromDS       bool   `gorm:"-" json:"-"` // one of the Daily Star edition's stories
 }
 
 func (Article) TableName() string { return "en_articles" }
@@ -43,10 +52,23 @@ func (a *Article) BeforeCreate(*gorm.DB) error {
 }
 
 // AfterFind drops the "Details" link text Dhaka Tribune's feed ends its
-// summaries with, from stories stored before the reader dropped it.
+// summaries with, from stories stored before the reader dropped it, and the
+// backslash a rewrite now and then left before a quote mark (\"She said).
 func (a *Article) AfterFind(*gorm.DB) error {
 	a.Summary = strings.TrimSuffix(a.Summary, " Details")
+	a.Title, a.Summary, a.Content = unslash(a.Title), unslash(a.Summary), unslash(a.Content)
 	return nil
+}
+
+// strayBackslash: a backslash before a quote mark, as text or as an HTML
+// entity, that a twice-escaped AI answer leaves in the story.
+var strayBackslash = strings.NewReplacer(`\&#34;`, `&#34;`, `\&#39;`, `&#39;`, `\&quot;`, `&quot;`, `\"`, `"`, `\'`, `'`)
+
+func unslash(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+	return strayBackslash.Replace(s)
 }
 
 // Brief reports whether only a summary may be shown (the story could not be
@@ -89,4 +111,16 @@ type EditionPage struct {
 	Group   string   `json:"group,omitempty"`  // a supplement (Business, Lifestyle); "" is the Dhaka Edition
 	Layout  string   `json:"layout,omitempty"` // the Star's page it is set like (layoutKey)
 	Stories []string `json:"stories"`          // article ids, the lead first
+	// The Daily Star edition's (dsedition.go): the title its folio prints
+	// when it is set like a page of another title, the desk whose stories it
+	// prints, a continuation page (the rest of stories begun earlier), a
+	// page of a desk's older stories (nothing new that day).
+	Title string `json:"title,omitempty"`
+	Desk  string `json:"desk,omitempty"`
+	Cont  bool   `json:"cont,omitempty"`
+	Older bool   `json:"older,omitempty"`
+	// Fillers are a desk's older stories, dated, that the continuation pages
+	// may print whole after everything of the day, should they have room
+	// left (epaper.js prints only those that fit, so no page ends half empty).
+	Fillers []string `json:"fillers,omitempty"`
 }

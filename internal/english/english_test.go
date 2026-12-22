@@ -496,3 +496,95 @@ func TestEditionExportReadsBack(t *testing.T) {
 		t.Errorf("read back %+v / %+v / %+v", b, got, back.Plans)
 	}
 }
+
+// A supplement's own news runs out before the day's does: its pages take the
+// day's other news, and every page gets the text its boxes hold while there
+// is news left.
+func TestShortPagesShareTheDaysNews(t *testing.T) {
+	long := "<p>" + strings.Repeat("A sentence of the story. ", 120) + "</p>" // 3,000 characters
+	var all []Article
+	for i := 0; i < 400; i++ {
+		a := story("news", "politics", i, true)
+		a.Content = long
+		all = append(all, a)
+	}
+	for i := 0; i < 3; i++ {
+		a := story("business", "economy", 1000+i, true)
+		a.Content = long
+		all = append(all, a)
+	}
+	byID := map[string]Article{}
+	for _, a := range all {
+		byID[a.ID.String()] = a
+	}
+	general := 0
+	for _, p := range layoutEdition(all, tuesday) {
+		lp, ok := printPageByKey(p.Layout)
+		if !ok {
+			t.Fatalf("%s: no plan", p.Layout)
+		}
+		have := 0
+		for _, id := range p.Stories {
+			have += textLen(byID[id])
+			if p.Group == "Business" && byID[id].Section != "business" {
+				general++
+			}
+		}
+		if need := lp.textNeed() * 9 / 10; have < need && len(p.Stories) < lp.capacity()+maxSpares {
+			t.Errorf("%s %s: %d of the %d characters its boxes hold", p.Group, p.Name, have, need)
+		}
+	}
+	if general == 0 {
+		t.Error("the Business pages took none of the day's other news")
+	}
+}
+
+// The band at the top of the Star's Sport page (its nameplate, with a small
+// picture) is no place for a story: the page draws its own nameplate there.
+func TestNameplateBandTakesNoStory(t *testing.T) {
+	p := printPage{No: 11, Title: "SPORT", W: 1008, H: 1548, Top: 150, Boxes: []printBox{
+		{X: 35, Y: 37, W: 937, H: 155, Kind: "photo", Pics: [][4]int{{693, 58, 86, 87}}},
+		{X: 36, Y: 214, W: 688, H: 772, Kind: "story"},
+	}}
+	if n := p.capacity(); n != 1 {
+		t.Errorf("capacity %d, want 1", n)
+	}
+	all := sampleStories()
+	boxes, _ := fillBoxes(p, all[:3])
+	if boxes[0].Has || !boxes[1].Has {
+		t.Errorf("nameplate band has a story: %v, story box: %v", boxes[0].Has, boxes[1].Has)
+	}
+}
+
+// A quote box the paper set inside another (both in one story) does not
+// repeat the story's quote.
+func TestAStoryIsQuotedOnce(t *testing.T) {
+	a := story("sports", "cricket", 1, true)
+	a.Content = "<p>One.</p><p>Two.</p><p>Three.</p><p>“We know that conditions are tough, and our batters could not adapt to them,” he said.</p><p>Five.</p>"
+	p := printPage{No: 11, Title: "SPORT", W: 1008, H: 1548, Top: 150, Boxes: []printBox{
+		{X: 36, Y: 214, W: 688, H: 772, Kind: "story"},
+		{X: 210, Y: 609, W: 339, H: 370, Kind: "quote"},
+		{X: 230, Y: 826, W: 300, H: 134, Kind: "quote"},
+	}}
+	boxes, _ := fillBoxes(p, []Article{a})
+	if boxes[1].Quote == "" {
+		t.Fatal("the story's quote box has no quote")
+	}
+	if boxes[2].Has {
+		t.Errorf("the inner quote box repeats the quote %q", boxes[2].Quote)
+	}
+}
+
+func TestStrayBackslashesGo(t *testing.T) {
+	a := Article{Title: `Minister says \"no pressure\"`, Summary: "Plain.", Content: `<p>duties. \&#34;She keeps saying she will return.\&#34; It\&#39;s</p>`}
+	a.AfterFind(nil)
+	if a.Title != `Minister says "no pressure"` || a.Content != `<p>duties. &#34;She keeps saying she will return.&#34; It&#39;s</p>` || a.Summary != "Plain." {
+		t.Errorf("got %q / %q / %q", a.Title, a.Summary, a.Content)
+	}
+}
+
+func TestNarrowSpacesWiden(t *testing.T) {
+	if got := narrowNBSP.Replace("Prime Minister Sheikh Hasina returns on 16 December"); got != "Prime Minister Sheikh Hasina returns on 16 December" {
+		t.Errorf("got %q", got)
+	}
+}

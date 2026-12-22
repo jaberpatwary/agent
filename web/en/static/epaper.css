@@ -75,7 +75,9 @@ body.ep-sticky .ep-home { display: none; }
 body.ep-sticky .ep-ticker { position: fixed; top: 35px; left: 0; right: 0; }
 body.ep-sticky .ep-body, body.ep-sticky .ep-empty { margin-top: 70px; }
 body.ep-sticky .ep-faq { margin-top: 35px; }
-.ep-ticker-label { flex: none; background: var(--red); color: #fff; font-weight: 600; font-size: 16px; display: flex; align-items: center; padding: 0 12px 0 11px; }
+/* As wide as the page list below it (150px), as on epbeta, so the red
+   label and the Dhaka Edition bar end in one line. */
+.ep-ticker-label { flex: none; min-width: 150px; background: var(--red); color: #fff; font-weight: 600; font-size: 16px; display: flex; align-items: center; padding: 0 15px; }
 .ep-ticker-track { flex: 1; overflow: hidden; display: flex; align-items: center; }
 .ep-ticker-run { display: inline-flex; gap: 64px; white-space: nowrap; animation: ep-ticker 90s linear infinite; padding-left: 24px; }
 .ep-ticker-run a { color: #222; text-decoration: none; font-size: 17px; }
@@ -89,7 +91,8 @@ body.ep-sticky .ep-faq { margin-top: 35px; }
 /* The page list: the Dhaka Edition and each supplement fold open and shut */
 .ep-side { flex: none; width: 150px; background: #505050; color: #fff; display: flex; flex-direction: column; }
 .ep-group { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid #5c5c5c; }
-.ep-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 7px; background: var(--side-head); font-weight: 600; font-size: 15px; }
+.ep-side-head { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 35px; padding: 8px 6px 8px 7px; background: var(--side-head); font-weight: 600; font-size: 15px; cursor: pointer; user-select: none; }
+.ep-side-head:hover { background: #474747; }
 .ep-side-head button { width: 18px; height: 18px; border-radius: 50%; border: 0; background: #fff; color: var(--side-head); font: 700 15px/18px var(--ui); padding: 0; cursor: pointer; }
 .ep-side-head button::before { content: "+"; }
 .ep-group.open .ep-side-head button::before { content: "−"; }
@@ -97,7 +100,7 @@ body.ep-sticky .ep-faq { margin-top: 35px; }
 /* The open list is 1060 high and scrolls on its own, as the Star's does. */
 .ep-thumbs { position: relative; max-height: 1060px; overflow-y: auto; padding: 10px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .ep-thumb { background: none; border: 0; padding: 0; cursor: pointer; text-align: center; color: #fff; }
-.ep-thumb-box { width: 86px; height: 130px; overflow: hidden; position: relative; background: #fff; outline: 3px solid transparent; margin: 0 auto; }
+.ep-thumb-box { width: 86px; height: 130px; overflow: hidden; position: relative; background: #fff; outline: 3px solid transparent; margin: 0 auto; content-visibility: auto; contain-intrinsic-size: auto 86px auto 130px; } /* (only the pictures in view of the list are drawn) */
 .ep-thumb.on .ep-thumb-box { outline-color: #6aa9ff; }
 .ep-thumb-box .np-page { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; box-shadow: none; }
 .ep-thumb span { display: block; font-size: 12px; margin-top: 5px; text-transform: uppercase; }
@@ -131,20 +134,51 @@ body.ep-sticky .ep-clip-tools { top: 70px; }
 .ep-clip-tools button[data-listen] svg circle { color: var(--blue); }
 .ep-clip-body { flex: 1; padding: 30px 64px 30px 50px; }
 .ep-clip-share { top: 66px; right: 30px; }
-/* Text View, as The Daily Star's e-paper sets a story: a big serif headline,
-   the deck, the picture, the byline with a bar, then the text. */
-/* Measured on epbeta.thedailystar.net: headline 36/54px bold, deck 20/30px,
-   byline and text 16/24px, paragraphs 16px apart, all #303030. */
-.ep-read { max-width: 760px; font-family: "Times New Roman", Tinos, Times, serif; color: #303030; --fs: 16px; }
-.ep-read h2 { font-size: calc(var(--fs) * 2.25); font-weight: 700; line-height: 1.5; margin: 0 0 15px; color: #303030; }
-.ep-read .ep-intro { font-size: calc(var(--fs) * 1.25); line-height: 1.5; margin: 0 0 15px; color: #303030; }
-.ep-read figure { margin: 0 0 18px; }
+/* Text View, set as the printed paper sets the story (what the Star's own
+   e-paper shows in its Image View): a big headline in a light weight, the
+   deck in bold, the byline in bold capitals after a bar, then the text in a
+   column as narrow as the print's, every paragraph after the first
+   indented, ragged right, black. The print's faces are the Star's own; the
+   nearest free ones stand in: Roboto Serif, narrowed, for the headline,
+   deck and byline, and Literata for the text, which breaks its lines where
+   the print does. Measured on the print of 26 Nov 2026 (front page,
+   "Hasina's return plan ..."): headline 66 on 64, deck 38, byline 25 after
+   a bar of 7, text 22.5 on 27.8 in a column of 459, indents 1.35em.
+   --fs is the reader's size (font-inc steps it 16 to 22); --px, the text
+   size, is 1.4 times it, so 16 sets the print's own size. */
+.ep-read { --fs: 16px; --px: calc(var(--fs) * var(--scale, 1.4)); max-width: calc(var(--px) * 20.4); font: 400 var(--px)/1.235 Literata, "Times New Roman", Tinos, serif; letter-spacing: -.012em; color: #111; }
+.ep-read h2 { font: 400 calc(var(--px) * 2.93)/.97 "Roboto Serif", Georgia, serif; font-stretch: 77%; letter-spacing: -.01em; margin: 0 0 6px; color: #111; }
+/* Our headlines run longer than the print's: a longer one is set smaller,
+   to keep to about three lines. */
+.ep-read h2.ep-head-m { font-size: calc(var(--px) * 2.3); line-height: 1; }
+.ep-read h2.ep-head-s { font-size: calc(var(--px) * 1.95); line-height: 1.02; }
+.ep-read .ep-intro { font: 700 calc(var(--px) * 1.69)/1.2 "Roboto Serif", Georgia, serif; font-stretch: 82%; letter-spacing: -.01em; margin: 0 0 14px; color: #111; }
+/* A deck of a sentence or two (most of ours) is set smaller and lighter. */
+.ep-read .ep-intro-long { font-size: calc(var(--px) * 1.06); font-weight: 400; line-height: 1.24; font-stretch: 86%; letter-spacing: 0; }
+.ep-read figure { margin: 0 0 16px; }
 .ep-read figure img { width: 100%; height: auto; display: block; }
-.ep-read figcaption { font-size: var(--fs); font-weight: 700; line-height: 1.5; color: #303030; margin-top: 8px; }
-.ep-read .ep-byline { font-size: var(--fs); font-weight: 700; text-transform: uppercase; border-left: 4px solid #303030; padding-left: 10px; line-height: 1.1; margin: 0 0 16px; }
-.ep-read .ep-text p { font-size: var(--fs); line-height: 1.5; margin: 0 0 16px; }
-.ep-read .ep-source { font: 14px var(--ui); color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; }
+.ep-read figcaption { font: 700 calc(var(--px) * .7)/1.3 "Roboto Serif", Georgia, serif; font-stretch: 86%; letter-spacing: 0; text-transform: uppercase; color: #111; margin-top: 6px; }
+.ep-read .ep-byline { font: 700 calc(var(--px) * 1.11)/1 "Roboto Serif", Georgia, serif; font-stretch: 82%; letter-spacing: 0; text-transform: uppercase; border-left: .28em solid #111; padding-left: .36em; margin: 0 0 16px; }
+.ep-read h2 + figure, .ep-read h2 + .ep-byline { margin-top: 18px; }
+.ep-read .ep-text p { margin: 0; }
+.ep-read .ep-text p + p { text-indent: 1.35em; }
+.ep-read .ep-source { font: 14px var(--ui); letter-spacing: 0; color: var(--muted); border-top: 1px solid #ddd; padding-top: 10px; margin-top: 22px; }
+/* The story's byline and text in columns side by side, as the Star's own
+   e-paper sets them in its Text View: as many as the width holds (two
+   beside the page, more in a wider view, one on a phone), justified; the
+   headline, deck and photo above, across. */
+.ep-read { max-width: none; }
+.ep-read > h2, .ep-read > .ep-intro, .ep-read > figure, .ep-read > .ep-kicker { max-width: calc(var(--px) * 34); }
+.ep-read .ep-cols { columns: calc(var(--px) * 11.4) 3; column-gap: calc(var(--px) * 1.25); column-fill: balance; font-size: calc(var(--px) * .88); line-height: 1.22; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.ep-read .ep-cols p { orphans: 2; widows: 2; }
+.ep-read h2 + .ep-cols, .ep-read .ep-intro + .ep-cols { margin-top: 18px; }
+.ep-read .ep-cols .ep-byline, .ep-read .ep-cols .ep-dated { break-after: avoid; text-align: left; }
+.ep-read .ep-cols .ep-byline { font-size: calc(var(--px) * .95); margin-bottom: .7em; }
+.ep-read .ep-text h2, .ep-read .ep-text h3, .ep-read .ep-text h4 { font: 400 1em/1.22 Literata, "Times New Roman", Tinos, serif; text-transform: uppercase; text-align: left; margin: .5em 0 .15em; break-after: avoid; }
+.ep-read .ep-text figure { break-inside: avoid; margin: .4em 0 .8em; }
+.ep-read .ep-text blockquote { margin: .4em 0 .6em; padding-left: .8em; border-left: 3px solid #111; font-style: italic; }
 .ep-read hr { border: 0; border-top: 2px solid #222; margin: 28px 0 18px; }
+.ep-pop-body .ep-read { margin: 0 auto; }
 
 /* A printed page, in the paper's own units (1008 x 1548 broadsheet, 792 x
    1008 tabloid), scaled to the stage by epaper.js. Its boxes stand where the
@@ -236,13 +270,23 @@ body.ep-sticky .ep-clip-tools { top: 70px; }
 .np-kicker { font: 700 10.4px/1 var(--body); text-transform: uppercase; letter-spacing: .01em; margin-bottom: 3px !important; }
 .np-deck { margin-top: 3px !important; font: 300 calc(var(--hs, 24px) * .5)/1.1 var(--hed); color: #1a1a1a; }
 .np-lead .np-deck { font-size: calc(var(--hs, 24px) * .42); }
-.np-byline { margin-top: 6px !important; font: 700 7.4px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; border-left: 2.5px solid #111; padding: 1px 0 0 4px; }
+.np-byline { margin-top: 6px !important; font: 700 7.4px/1 var(--body); letter-spacing: .02em; border-left: 2.5px solid #111; padding: 1px 0 0 4px; }
+/* The Daily Star edition: an older story's date (a desk with nothing new),
+   a desk's page with no story at all, a story's rest on the continuation
+   pages under its headline and "FROM PAGE 3". */
+.np-dated { margin-top: 3px !important; font: 700 6.6px/1 var(--body); letter-spacing: .02em; color: #555; }
+.np-nonews { position: absolute; left: 0; right: 0; top: 45%; text-align: center; font: italic 14px var(--body); color: #777; }
+.np-flowhead .np-from, .np-stackhead .np-byline { margin: 0 0 4px !important; }
+.np-k-flow { cursor: default; }
+.ep-read .ep-kicker { font: 700 calc(var(--px) * .8)/1.2 "Roboto Serif", Georgia, serif; font-stretch: 86%; text-transform: uppercase; letter-spacing: .02em; color: #b00016; margin: 0 0 6px; }
+.ep-read .ep-dated { font: 700 calc(var(--px) * .7)/1.2 var(--ui); color: var(--muted); text-transform: uppercase; margin: -8px 0 14px; }
 .np-from { margin-top: 3px !important; font: 700 6.6px/1 var(--body); text-transform: uppercase; letter-spacing: .02em; }
 .np-col { position: absolute; overflow: hidden; font: 400 calc(9.2px * var(--ts, 1))/calc(9.8px * var(--ts, 1)) var(--body); color: #1a1a1a; text-align: justify; hyphens: auto; -webkit-hyphens: auto; font-kerning: normal; }
 .np-col p { text-indent: 1.05em; }
 .np-col p.np-first, .np-col p.np-cont { text-indent: 0; }
 .np-col p.np-split { text-align-last: justify; }
 .np-col p.np-sub { font-weight: 700; text-indent: 0; }
+.np-col p.np-bold { font-weight: 700; }
 .np-see { position: absolute; font: 700 6.6px/9.8px var(--body); text-align: right; text-transform: uppercase; letter-spacing: .02em; }
 .np-pic { position: absolute; margin: 0; }
 .np-pic img { width: 100%; height: calc(100% - 10px); object-fit: cover; display: block; }
@@ -312,6 +356,44 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 .ep-nav ul { list-style: none; margin: 0; padding: 0; }
 .ep-nav li a { display: block; padding: 13px 18px; border-bottom: 1px solid #eee; color: #222; text-decoration: none; font: 500 14px var(--ui); letter-spacing: .02em; }
 .ep-nav li a:hover { background: #f2f6fd; color: var(--blue); }
+/* The reader signed in (the e-paper's sign-in panel, readers.go). */
+.ep-nav-acc { margin-top: auto; padding: 14px 18px 18px; border-top: 1px solid var(--line); font: 13px var(--ui); color: #333; }
+.ep-nav-who { margin: 0 0 3px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-nav-sub { margin: 0 0 10px; color: #2e7d32; font-size: 12px; }
+.ep-nav-acc button { width: 100%; padding: 9px 0; border: 1px solid #034f75; border-radius: 4px; background: #fff; color: #034f75; font: 600 13px var(--ui); letter-spacing: .03em; cursor: pointer; }
+.ep-nav-acc button:hover { background: #034f75; color: #fff; }
+
+/* The reader's name at the end of the tool bar, and their panel from the
+   right over the page (as the Star's e-paper has them): a blue head with
+   the round picture of the initial, the name in capitals, the email and
+   Change Password; then My Profile, My Favourite Articles and Logout, each
+   with a blue arrow. */
+.ep-user { display: inline-flex; align-items: center; gap: 7px; height: 100%; margin-left: 4px; padding: 0 6px 0 12px; border: 0; border-left: 1px solid #c9c9c9; background: none; color: #222; font: 15px var(--ui); text-decoration: none; cursor: pointer; }
+.ep-user:hover { background: #f2f6fd; }
+.ep-user-name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-user svg { width: 27px; height: 27px; color: var(--blue); flex: none; }
+.ep-acc-shade { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 62; }
+.ep-acc { position: fixed; top: 0; right: 0; bottom: 0; width: 330px; max-width: 88vw; display: flex; flex-direction: column; overflow-y: auto; background: #fff; box-shadow: -2px 0 16px rgba(0,0,0,.25); z-index: 63; font-family: var(--ui); }
+.ep-acc[hidden], .ep-acc-shade[hidden] { display: none; }
+.ep-acc:not([hidden]) { animation: ep-acc-in .22s ease-out; }
+@keyframes ep-acc-in { from { transform: translateX(100%); } to { transform: none; } }
+.ep-acc-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 36px 22px 24px; background: var(--blue); color: #fff; text-align: center; }
+.ep-acc-close { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; border: 0; background: none; color: #fff; font: 300 32px/1 var(--ui); cursor: pointer; }
+.ep-acc-close:hover { background: rgba(255,255,255,.15); }
+.ep-acc-avatar { display: flex; align-items: center; justify-content: center; width: 78px; height: 78px; margin-bottom: 10px; border-radius: 50%; background: #fff; color: var(--blue); font: 600 36px/1 var(--ui); }
+.ep-acc-name { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.ep-acc-mail { margin: 0; font-size: 14px; opacity: .92; overflow-wrap: anywhere; }
+.ep-acc-pw { margin-top: 14px; padding: 7px 20px; border: 1px solid #fff; border-radius: 4px; color: #fff; font: 500 14px var(--ui); text-decoration: none; }
+.ep-acc-pw:hover { background: #fff; color: var(--blue); }
+.ep-acc-list { list-style: none; margin: 0; padding: 0; }
+.ep-acc-list form { margin: 0; }
+.ep-acc-list a, .ep-acc-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 16px 16px 16px 22px; border: 0; border-bottom: 1px solid #e6e6e6; background: #fff; color: #222; font: 500 14px var(--ui); letter-spacing: .03em; text-align: left; text-decoration: none; cursor: pointer; }
+.ep-acc-list a:hover, .ep-acc-list button:hover { background: #f2f6fd; color: var(--blue); }
+.ep-acc-list svg { width: 18px; height: 18px; color: var(--blue); stroke-width: 2.2; flex: none; }
+.ep-acc-sub { margin: 16px 22px; color: #2e7d32; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ep-acc:not([hidden]) { animation: none; } }
+/* Save as favourite: the heart filled once saved. */
+.ep-clip-tools button[data-fav].saved svg path { fill: currentColor; }
 
 /* Most Popular Article */
 .ep-popular h2 { font: 700 24px "Times New Roman", Times, serif; margin: 0 0 14px; }
@@ -330,6 +412,13 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
 .ep-foot { background: #2b2b2b; color: #bbb; text-align: center; font: 12px var(--ui); padding: 5px 10px; }
 
 /* The cookie notice */
+/* While the pages are set (epaper.js setPages): the pages not in view are
+   laid out out of sight; a note says how far it is; the page list shows
+   each page's number and name until its picture is drawn in. */
+.ep-setting .ep-scale:not(.ep-cur) { position: absolute; left: -200000px; top: 0; visibility: hidden; pointer-events: none; } /* far out of view: their photos wait until shown */
+.ep-setnote { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 5px 14px; border-radius: 14px; background: rgba(20, 30, 40, .78); color: #fff; font: 500 12.5px var(--ui); white-space: nowrap; pointer-events: none; }
+/* A continuation page waits for every other page to be set first. */
+.ep-setting .np-page.np-waiting::after { content: "Setting this page…"; position: absolute; top: 42%; left: 50%; transform: translateX(-50%); z-index: 30; padding: 12px 30px; border-radius: 30px; background: rgba(20, 30, 40, .78); color: #fff; font: 600 28px var(--ui); white-space: nowrap; }
 .ep-cookies { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .ep-cookies[hidden] { display: none; }
 .ep-cookies-box { background: #fff; border-radius: 10px; width: min(800px, 100%); padding: 22px 34px 18px; text-align: center; font-family: var(--ui); }
@@ -355,6 +444,7 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
   .ep-toolbar { overflow-x: auto; }
   .ep-search input { width: 90px; }
   [data-view], [data-allpages] { display: none !important; }
+  .ep-user-name { display: none; }
   .ep-body { flex-direction: column-reverse; }
   .ep-side { width: 100%; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .ep-group, .ep-group:not(.open) .ep-thumbs { display: flex; }
@@ -365,13 +455,14 @@ body:not(.ep-set) .np-box .np-head { visibility: hidden; }
   .ep-stage { padding: 8px 30px; }
   .ep-clipview .ep-clip { display: none; }
   .ep-clipview .ep-stage { flex: 1; border-right: 0; }
+  .ep-read { --scale: 1.15; }
 }
 
 /* Printing: the whole edition (PDF) or the current page */
 @media print {
   @page { size: A3 portrait; margin: 0; }
   body.ep { display: block; }
-  .ep-mast, .ep-toolbar, .ep-ticker, .ep-side, .ep-clip, .ep-arrow, .ep-share-dot, .ep-pop, .ep-sharebox, .ep-toast, .ep-foot, .ep-nav, .ep-nav-shade, .ep-cookies { display: none !important; }
+  .ep-mast, .ep-toolbar, .ep-ticker, .ep-side, .ep-clip, .ep-arrow, .ep-share-dot, .ep-pop, .ep-sharebox, .ep-toast, .ep-foot, .ep-nav, .ep-nav-shade, .ep-cookies, .ep-acc, .ep-acc-shade { display: none !important; }
   .ep-stage { display: block; padding: 0; overflow: visible; border: 0; }
   .ep-pages { display: block; }
   .ep-scale { display: block !important; width: auto !important; height: auto !important; }

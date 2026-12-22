@@ -110,6 +110,9 @@ func edGroup(name string) (string, bool) {
 func (p printPage) capacity() int {
 	n := 0
 	for _, b := range p.Boxes {
+		if p.inMast(b) {
+			continue
+		}
 		switch b.Kind {
 		case "story", "photo", "jump":
 			n++
@@ -118,6 +121,15 @@ func (p printPage) capacity() int {
 		}
 	}
 	return n
+}
+
+// inMast reports a box standing mostly where the page has its nameplate or
+// folio, above where its stories start: the band at the top of the Star's
+// Sport page, with the small picture it sets in it, and the like. It takes
+// no story; the page's own nameplate is drawn there.
+func (p printPage) inMast(b printBox) bool {
+	above := min(p.Top, b.Y+b.H) - b.Y
+	return p.Top > 0 && above*2 > b.H
 }
 
 // titlePlan is what a page of the paper prints, by its title: our name for
@@ -261,6 +273,22 @@ type drawnBox struct {
 	FromPage   int      // a jump: from page
 	Alt        *Article // a jump box's own story, set there when the rest it keeps room for fits where it began
 	to         []int
+	// A continuation page's box (the Daily Star edition): the stories begun
+	// earlier whose rest it may hold, in the order of their pages, and the
+	// group whose pages it continues.
+	Flow      []flowItem
+	FlowGroup string
+	// A story box whose story's photo a news photo box of the page shows:
+	// the box is not given the photo again.
+	PhotoElsewhere bool
+}
+
+// flowItem is a story begun on an earlier page whose rest a continuation
+// page may hold: the key of its box, its headline and page.
+type flowItem struct {
+	Key      string
+	Title    string
+	FromPage int
 }
 
 // pageCols is how many columns of text a box is set in: the paper sets a
@@ -340,7 +368,7 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 	// set in them (else their size), in the plan's order on the front page.
 	order := []int{}
 	for i, b := range p.Boxes {
-		if b.Kind == "story" {
+		if b.Kind == "story" && !p.inMast(b) {
 			order = append(order, i)
 		}
 	}
@@ -359,6 +387,10 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 	}
 	story := 0
 	for i, b := range p.Boxes {
+		if p.inMast(b) { // drawn by no story (Has stays false)
+			out[i] = drawnBox{Idx: i, Kind: "mast", X: b.X, Y: b.Y, W: b.W, H: b.H}
+			continue
+		}
 		d := drawnBox{Idx: i, Kind: b.Kind, X: b.X, Y: b.Y, W: b.W, H: b.H, Cols: pageCols(b.W),
 			Heads: b.Heads, Kicker: b.Kicker, Byline: b.Byline, to: b.To}
 		for _, q := range b.Pics {
@@ -427,6 +459,10 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 		}
 	}
 	// The briefs and the quotes come after the stories have their places.
+	// A story is quoted once on a page: a quote box set in a story whose quote
+	// another box already shows (the paper's quote box may hold a smaller
+	// one) is left empty, and its story's text runs there.
+	quoted := map[string]bool{}
 	for i := range out {
 		switch out[i].Kind {
 		case "quote":
@@ -439,11 +475,14 @@ func fillBoxes(p printPage, stories []Article) ([]drawnBox, []Article) {
 					cands = append(cands, d)
 				}
 			}
-			cands = append(cands, out...)
+			if len(cands) == 0 {
+				cands = out
+			}
 			for _, d := range cands {
-				if d.Kind == "story" && d.Has && !d.Story.Brief() {
+				if d.Kind == "story" && d.Has && !d.Story.Brief() && !quoted[d.Story.ID.String()] {
 					if s := quoteOf(d.Story.Content); s != "" {
 						out[i].Quote, out[i].Story, out[i].Has = s, d.Story, true
+						quoted[d.Story.ID.String()] = true
 						break
 					}
 				}
@@ -483,21 +522,37 @@ func textLen(a Article) int {
 	return len(a.Summary)
 }
 
-// textNeed is how much text the paper set on a page, in its story and IN
-// BRIEF boxes (a box's own count, else what its size holds).
+// textNeed is how much text a page's story and IN BRIEF boxes hold: each
+// box what the paper set in it or what its size holds, whichever is more (a
+// box grown over the paper's advertisements holds more than the paper's own
+// story did).
 func (p printPage) textNeed() int {
 	n := 0
 	for _, b := range p.Boxes {
-		if b.Kind != "story" && b.Kind != "brief" {
+		if (b.Kind != "story" && b.Kind != "brief") || p.inMast(b) {
 			continue
 		}
-		if b.Chars > 0 {
-			n += b.Chars
-		} else {
-			n += b.W * b.H / 9
-		}
+		n += max(b.Chars, boxRoom(b))
 	}
 	return n
+}
+
+// textPerArea is how many characters our type sets in a square unit of a
+// story box: text of 9.2 on 9.8 in columns of 145 with 14 between, about 35
+// characters to a line, less what the headline takes.
+const textPerArea = 0.019
+
+// boxRoom is how much text a box's size holds, its pictures left out.
+func boxRoom(b printBox) int {
+	area := b.W * b.H
+	for _, q := range b.Pics {
+		w := min(b.X+b.W, q[0]+q[2]) - max(b.X, q[0])
+		h := min(b.Y+b.H, q[1]+q[3]) - max(b.Y, q[1])
+		if w > 0 && h > 0 {
+			area -= w * h
+		}
+	}
+	return int(float64(max(area, 0)) * textPerArea)
 }
 
 // paperDate is the date as the paper prints it: "TUESDAY NOVEMBER 17, 2026".
